@@ -578,7 +578,8 @@ function applySafeTextFormatting(sheet, headers, startRow, numRows) {
       key.toLowerCase().indexOf('timestamp') !== -1 ||
       key.toLowerCase().indexOf('phone') !== -1 ||
       key === 'invoiceNumber' ||
-      key === 'password'
+      key === 'password' ||
+      key === 'username'
     ) {
       sheet.getRange(startRow, c + 1, numRows, 1).setNumberFormat('@');
     }

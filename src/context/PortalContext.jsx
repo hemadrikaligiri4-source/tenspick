@@ -751,26 +751,57 @@ export const PortalProvider = ({ children }) => {
   const signOut = () => {
     sessionStorage.removeItem('tenspick_auth_session');
     setCurrentUserId('');
+    setSelectedProjectId('');
     setIsAuthenticated(false);
     setAuthModalOpen(false);
     addToast('Signed Out', 'You have been signed out securely.', 'info');
   };
 
-  // Scope projects by role: Admins/PMs/Team see all; Clients only see their assigned projects
+  // Scope projects & all child collections strictly by role/user so clients only see their own data
   const isInternalStaff =
     currentPersona.role === ROLES.ADMIN ||
     currentPersona.role === ROLES.PROJECT_MANAGER ||
     currentPersona.role === ROLES.TEAM_MEMBER;
 
+  const currentEmailLower = (currentPersona.email || '').trim().toLowerCase();
   const visibleProjects = isInternalStaff
     ? projects
-    : !currentPersona.email
-    ? projects
+    : !currentEmailLower
+    ? []
     : projects.filter(
         (p) =>
-          !p.clientEmail ||
-          p.clientEmail.toLowerCase() === currentPersona.email.toLowerCase()
+          (p.clientEmail && p.clientEmail.trim().toLowerCase() === currentEmailLower) ||
+          (p.clientId && p.clientId === currentPersona.id)
       );
+
+  const visibleProjectIds = new Set(visibleProjects.map((p) => p.id));
+  const visibleDeliverables = isInternalStaff
+    ? deliverables
+    : deliverables.filter((d) => visibleProjectIds.has(d.projectId));
+  const visibleFeedbackItems = isInternalStaff
+    ? feedbackItems
+    : feedbackItems.filter((f) => visibleProjectIds.has(f.projectId));
+  const visibleMilestoneCheckins = isInternalStaff
+    ? milestoneCheckins
+    : milestoneCheckins.filter((m) => visibleProjectIds.has(m.projectId));
+  const visibleFinalFeedbacks = isInternalStaff
+    ? finalFeedbacks
+    : finalFeedbacks.filter((f) => visibleProjectIds.has(f.projectId));
+  const visibleMessages = isInternalStaff
+    ? messages
+    : messages.filter((m) => visibleProjectIds.has(m.projectId));
+  const visibleFiles = isInternalStaff
+    ? files
+    : files.filter((f) => visibleProjectIds.has(f.projectId));
+  const visibleInvoices = isInternalStaff
+    ? invoices
+    : invoices.filter((inv) => visibleProjectIds.has(inv.projectId));
+  const visibleTickets = isInternalStaff
+    ? tickets
+    : tickets.filter((t) => visibleProjectIds.has(t.projectId));
+  const visibleMeetings = isInternalStaff
+    ? meetings
+    : meetings.filter((m) => visibleProjectIds.has(m.projectId));
 
   // Current active project object
   const currentProject =
@@ -1923,19 +1954,19 @@ export const PortalProvider = ({ children }) => {
         seedGoogleSheets,
         syncNow: () => pullFromSheets(sheetsUrl, { silent: false }),
 
-        // Data Stores
+        // Data Stores (strictly scoped to the signed-in client unless internal staff)
         projects: visibleProjects,
         allProjects: projects,
-        deliverables,
+        deliverables: visibleDeliverables,
         serviceTemplates: SERVICE_DELIVERABLES_TEMPLATES,
-        feedbackItems,
-        milestoneCheckins,
-        finalFeedbacks,
-        messages,
-        files,
-        invoices,
-        tickets,
-        meetings,
+        feedbackItems: visibleFeedbackItems,
+        milestoneCheckins: visibleMilestoneCheckins,
+        finalFeedbacks: visibleFinalFeedbacks,
+        messages: visibleMessages,
+        files: visibleFiles,
+        invoices: visibleInvoices,
+        tickets: visibleTickets,
+        meetings: visibleMeetings,
         policies: LEGAL_POLICIES,
         adminMetrics,
         testimonials,
