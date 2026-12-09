@@ -10,6 +10,7 @@ import {
   Plus,
   CheckCircle2,
   Receipt,
+  Trash2,
 } from 'lucide-react';
 import { usePortal } from '../../context/PortalContext';
 
@@ -39,12 +40,13 @@ export const AdminPanelView = () => {
     syncNow,
     createProject,
     updateProjectStatus,
+    deleteProject,
     updateChangeRequestStatus,
     verifyAndMarkInvoicePaid,
     createInvoice,
     adminCreateUser,
     toggleUserApproval,
-    switchPersona,
+    deleteUser,
   } = usePortal();
 
   const [urlInput, setUrlInput] = useState(sheetsUrl || '');
@@ -54,6 +56,7 @@ export const AdminPanelView = () => {
   // New Project form state
   const [showNewProject, setShowNewProject] = useState(false);
   const [newProjName, setNewProjName] = useState('');
+  const [newProjClientEmail, setNewProjClientEmail] = useState('');
   const [newProjService, setNewProjService] = useState('Web Development and E-commerce');
   const [newProjDate, setNewProjDate] = useState('2027-01-15');
   const [newProjSummary, setNewProjSummary] = useState('');
@@ -68,7 +71,7 @@ export const AdminPanelView = () => {
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserRole, setNewUserRole] = useState(ROLES.CLIENT);
   const [newUserCompany, setNewUserCompany] = useState('');
-  const [newUserPassword, setNewUserPassword] = useState('tenspick123');
+  const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserCanApprove, setNewUserCanApprove] = useState(true);
 
   // Filter feedback items with rating <= 3 stars for urgent personal follow-up (Section 8.3)
@@ -111,11 +114,13 @@ export const AdminPanelView = () => {
     if (!newProjName.trim()) return;
     createProject({
       name: newProjName.trim(),
+      clientEmail: newProjClientEmail.trim(),
       serviceType: newProjService,
       expectedDate: newProjDate,
       summary: newProjSummary.trim(),
     });
     setNewProjName('');
+    setNewProjClientEmail('');
     setNewProjSummary('');
     setShowNewProject(false);
   };
@@ -263,13 +268,20 @@ export const AdminPanelView = () => {
               className="rounded-3xl border border-purple-500/30 bg-purple-950/20 p-5 shadow-xl text-xs space-y-3"
             >
               <h3 className="font-bold text-white">Launch New Project Engagement</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <input
                   type="text"
                   required
                   value={newProjName}
                   onChange={(e) => setNewProjName(e.target.value)}
                   placeholder="Project Name (e.g. Company Web Platform)"
+                  className="rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white focus:border-purple-500 focus:outline-none"
+                />
+                <input
+                  type="email"
+                  value={newProjClientEmail}
+                  onChange={(e) => setNewProjClientEmail(e.target.value)}
+                  placeholder="Client Email (for scoped access)"
                   className="rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white focus:border-purple-500 focus:outline-none"
                 />
                 <select
@@ -374,6 +386,15 @@ export const AdminPanelView = () => {
                       <option value="Completed">Completed</option>
                       <option value="On Hold">On Hold</option>
                     </select>
+
+                    <button
+                      type="button"
+                      onClick={() => deleteProject(proj.id)}
+                      className="rounded-xl bg-rose-950/40 hover:bg-rose-900/60 p-1.5 text-rose-300 transition"
+                      title="Delete project from Google Sheets"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -401,6 +422,7 @@ export const AdminPanelView = () => {
                 setNewUserName('');
                 setNewUserEmail('');
                 setNewUserCompany('');
+                setNewUserPassword('');
               }
             }}
             className="rounded-3xl border border-purple-500/30 bg-purple-950/20 p-5 shadow-xl text-xs space-y-3"
@@ -442,10 +464,12 @@ export const AdminPanelView = () => {
                 <option value={ROLES.ADMIN}>Tenspick Admin</option>
               </select>
               <input
-                type="text"
+                type="password"
+                required
+                minLength={6}
                 value={newUserPassword}
                 onChange={(e) => setNewUserPassword(e.target.value)}
-                placeholder="Initial Password"
+                placeholder="Set password (min 6 chars)"
                 className="rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white font-mono"
               />
               <label className="flex items-center gap-2 text-slate-200 px-2">
@@ -496,7 +520,7 @@ export const AdminPanelView = () => {
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-400">
-                        {u.email} • {u.company} • Pass: <code className="text-slate-300">{u.password || 'tenspick123'}</code>
+                        {u.email} • {u.company}
                       </p>
                     </div>
                   </div>
@@ -511,14 +535,15 @@ export const AdminPanelView = () => {
                           : 'bg-slate-800 text-slate-400 border-white/10'
                       }`}
                     >
-                      {u.canApprove ? 'Can Approve ✓' : 'No Approval Rights'}
+                      {u.canApprove ? 'Can Approve' : 'No Approval Rights'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => switchPersona(u.id)}
-                      className="rounded-xl bg-white/5 hover:bg-purple-600/30 border border-white/10 px-3 py-1.5 text-[11px] font-semibold text-slate-200 transition"
+                      onClick={() => deleteUser(u.id)}
+                      className="rounded-xl bg-rose-950/40 hover:bg-rose-900/60 p-1.5 text-rose-300 transition"
+                      title="Delete user from Google Sheets"
                     >
-                      View As User
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>

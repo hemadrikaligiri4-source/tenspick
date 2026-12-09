@@ -19,8 +19,9 @@ import { usePortal } from '../../context/PortalContext';
 export const Navbar = ({ onToggleSidebar }) => {
   const {
     currentPersona,
-    switchPersona,
-    PERSONAS,
+    ROLES,
+    isAdminRoute,
+    navigateToPortal,
     projects,
     selectedProjectId,
     setSelectedProjectId,
@@ -36,9 +37,11 @@ export const Navbar = ({ onToggleSidebar }) => {
     tickets,
   } = usePortal();
 
-  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const isStaffAdmin =
+    isAdminRoute &&
+    (currentPersona.role === ROLES.ADMIN || currentPersona.role === ROLES.PROJECT_MANAGER);
 
   // Compute pending actionable items
   const pendingDeliverables = deliverables.filter(
@@ -109,27 +112,30 @@ export const Navbar = ({ onToggleSidebar }) => {
           </div>
         </div>
 
-        {/* Right Actions: Sync Status, Persona Switcher, Contact, Notifications, Profile */}
+        {/* Right Actions: Sync Status, Account Badge, Contact, Notifications, Profile */}
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Google Sheets Live Sync Status Pill */}
           <button
+            type="button"
             onClick={() => {
-              setAdminSubTab('sheets');
-              setActiveTab('admin');
+              if (isStaffAdmin) {
+                setAdminSubTab('sheets');
+                setActiveTab('admin');
+              }
             }}
             className={`flex items-center gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold transition ${
               sheetsSyncStatus === 'synced'
-                ? 'bg-emerald-950/50 border-emerald-500/30 text-emerald-300 hover:bg-emerald-900/60'
+                ? 'bg-emerald-950/50 border-emerald-500/30 text-emerald-300'
                 : sheetsSyncStatus === 'syncing' || sheetsSyncStatus === 'connecting'
                 ? 'bg-purple-950/50 border-purple-500/30 text-purple-300'
                 : sheetsSyncStatus === 'error'
-                ? 'bg-rose-950/50 border-rose-500/30 text-rose-300 hover:bg-rose-900/60'
-                : 'bg-slate-900/70 border-white/10 text-slate-300 hover:border-purple-500/40 hover:text-white'
-            }`}
+                ? 'bg-rose-950/50 border-rose-500/30 text-rose-300'
+                : 'bg-slate-900/70 border-white/10 text-slate-300'
+            } ${isStaffAdmin ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
             title={
               sheetsSyncStatus === 'synced'
                 ? `Synced with Google Sheets (${lastSyncedAt || 'Live'})`
-                : 'Click to configure Google Sheets Live Sync'
+                : 'Sync status'
             }
           >
             <span
@@ -150,84 +156,27 @@ export const Navbar = ({ onToggleSidebar }) => {
                 ? 'Syncing...'
                 : sheetsSyncStatus === 'error'
                 ? 'Sync Error'
-                : 'Connect Sheets'}
+                : 'Local Mode'}
             </span>
           </button>
 
-          {/* Persona / Role Switcher - Critical for previewing any user perspective */}
-          <div className="relative">
+          {/* Back to Client Portal shortcut when on /admin */}
+          {isAdminRoute && (
             <button
-              onClick={() => {
-                setRoleDropdownOpen(!roleDropdownOpen);
-                setNotifDropdownOpen(false);
-                setProfileDropdownOpen(false);
-              }}
-              className="flex items-center gap-2 rounded-xl bg-purple-950/40 border border-purple-500/30 px-2.5 py-1.5 text-xs text-purple-200 hover:bg-purple-900/50 hover:border-purple-400 transition"
-              title="Switch user perspective to test all roles"
+              type="button"
+              onClick={navigateToPortal}
+              className="hidden sm:flex items-center gap-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 transition"
             >
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-600/40 text-[10px] font-bold text-white uppercase">
-                {currentPersona.role.slice(0, 2)}
-              </div>
-              <div className="text-left hidden sm:block">
-                <div className="font-semibold text-slate-200 text-[11px] leading-tight flex items-center gap-1.5">
-                  {currentPersona.name}
-                  <span className="rounded bg-purple-500/30 px-1 py-0.2 text-[9px] font-bold text-purple-300 uppercase">
-                    {currentPersona.role.replace('_', ' ')}
-                  </span>
-                </div>
-              </div>
-              <ChevronDown className="h-3.5 w-3.5 text-purple-300" />
+              <span>Client View</span>
             </button>
+          )}
 
-            {roleDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-white/15 bg-[#121522] p-2 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-3 py-2 border-b border-white/10">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-purple-400">
-                    Switch Persona / Role View
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Experience portal as client, team member, PM, or admin
-                  </p>
-                </div>
-                <div className="mt-1 space-y-1">
-                  {PERSONAS.map((persona) => (
-                    <button
-                      key={persona.id}
-                      onClick={() => {
-                        switchPersona(persona.id);
-                        setRoleDropdownOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-xs transition ${
-                        currentPersona.id === persona.id
-                          ? 'bg-purple-600/20 text-white font-medium border border-purple-500/40'
-                          : 'text-slate-300 hover:bg-white/5'
-                      }`}
-                    >
-                      {persona.avatar ? (
-                        <img
-                          src={persona.avatar}
-                          alt={persona.name}
-                          className="h-8 w-8 rounded-full object-cover ring-1 ring-purple-500/30"
-                        />
-                      ) : (
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-purple-600/30 text-[11px] font-bold text-purple-200 ring-1 ring-purple-500/30 uppercase">
-                          {persona.name.slice(0, 2)}
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-slate-200 truncate flex items-center justify-between">
-                          <span>{persona.name}</span>
-                          <span className="text-[10px] text-purple-300 bg-purple-950/80 px-1.5 py-0.5 rounded border border-purple-500/20 uppercase font-mono">
-                            {persona.role}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-400 truncate">{persona.title} • {persona.company}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+          {/* Signed-in User Pill (No public role-switching into Admin) */}
+          <div className="hidden sm:flex items-center gap-2 rounded-xl bg-purple-950/40 border border-purple-500/30 px-2.5 py-1.5 text-xs text-purple-200">
+            <span className="font-semibold text-slate-200 text-[11px]">{currentPersona.name}</span>
+            <span className="rounded bg-purple-500/30 px-1.5 py-0.5 text-[9px] font-bold text-purple-300 uppercase">
+              {currentPersona.role.replace('_', ' ')}
+            </span>
           </div>
 
           {/* Quick WhatsApp Support Direct CTA */}
@@ -247,7 +196,6 @@ export const Navbar = ({ onToggleSidebar }) => {
             <button
               onClick={() => {
                 setNotifDropdownOpen(!notifDropdownOpen);
-                setRoleDropdownOpen(false);
                 setProfileDropdownOpen(false);
               }}
               className="relative rounded-xl border border-white/10 bg-slate-900/60 p-2 text-slate-300 hover:bg-white/5 hover:text-white transition"
@@ -344,7 +292,6 @@ export const Navbar = ({ onToggleSidebar }) => {
             <button
               onClick={() => {
                 setProfileDropdownOpen(!profileDropdownOpen);
-                setRoleDropdownOpen(false);
                 setNotifDropdownOpen(false);
               }}
               className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900/60 p-1 hover:border-purple-500/40 transition"

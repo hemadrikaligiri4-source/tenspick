@@ -23,6 +23,9 @@ import {
   pullAllFromSheets,
   seedAllToSheets,
   upsertRowToSheets,
+  deleteRowFromSheets,
+  loginViaSheets,
+  changePasswordViaSheets,
   validateAppsScriptUrl,
   uploadFileToDrive,
   createCalendarEventInSheets,
@@ -80,24 +83,82 @@ function readStored(key, fallback) {
 }
 
 export const PortalProvider = ({ children }) => {
-  // Users Store (synced with Google Sheets 'users' tab)
+  // Route detection: /admin or #/admin is the separate Admin Portal URL
+  const checkIsAdminRoute = () =>
+    typeof window !== 'undefined' &&
+    (window.location.pathname.startsWith('/admin') ||
+      window.location.hash.startsWith('#/admin'));
+
+  const [isAdminRoute, setIsAdminRoute] = useState(checkIsAdminRoute);
+
+  useEffect(() => {
+    const onRouteChange = () => setIsAdminRoute(checkIsAdminRoute());
+    window.addEventListener('popstate', onRouteChange);
+    window.addEventListener('hashchange', onRouteChange);
+    return () => {
+      window.removeEventListener('popstate', onRouteChange);
+      window.removeEventListener('hashchange', onRouteChange);
+    };
+  }, []);
+
+  const navigateToAdmin = () => {
+    window.history.pushState({}, '', '/admin');
+    setIsAdminRoute(true);
+    setActiveTab('admin');
+  };
+
+  const navigateToPortal = () => {
+    window.history.pushState({}, '', '/');
+    setIsAdminRoute(false);
+    setActiveTab('dashboard');
+  };
+
+  // Users Store (synced with Google Sheets 'users' tab; passwords stripped on pull)
   const [users, setUsers] = useState(() => readStored(STORAGE_KEYS.users, INITIAL_USERS));
   const [currentUserId, setCurrentUserId] = useState(() => {
-    const legacyPersona = readStored('tenspick_persona', null);
-    return localStorage.getItem(STORAGE_KEYS.currentUserId) || legacyPersona?.id || INITIAL_USERS[0].id;
+    try {
+      const sess = sessionStorage.getItem('tenspick_auth_session');
+      if (sess) return JSON.parse(sess).userId || '';
+    } catch {
+      // ignore
+    }
+    return '';
   });
 
-  const currentPersona = users.find((u) => u.id === currentUserId) || users[0] || INITIAL_USERS[0];
+  const currentPersona = users.find((u) => u.id === currentUserId) || {
+    id: 'guest',
+    role: ROLES.CLIENT,
+    name: 'Guest',
+    email: '',
+    company: 'Tenspick Client',
+    title: 'Client',
+    avatar: '',
+    canApprove: false,
+  };
 
   // Current selected project
   const [selectedProjectId, setSelectedProjectId] = useState('');
 
   // Active Navigation Tab & Admin Subtab
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(() =>
+    checkIsAdminRoute() ? 'admin' : 'dashboard'
+  );
   const [adminSubTab, setAdminSubTab] = useState('analytics');
 
-  // Authentication State
-  const [isAuthenticated, setIsAuthenticated] = useState(true);
+  // Authentication State (requires login per session for security)
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    try {
+      const sess = sessionStorage.getItem('tenspick_auth_session');
+      if (!sess) return false;
+      const parsed = JSON.parse(sess);
+      if (checkIsAdminRoute()) {
+        return parsed.role === ROLES.ADMIN || parsed.role === ROLES.PROJECT_MANAGER;
+      }
+      return Boolean(parsed.userId);
+    } catch {
+      return false;
+    }
+  });
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(() => {
@@ -535,49 +596,86 @@ export const PortalProvider = ({ children }) => {
     }
   };
 
-  // Authentication handlers
-  const authenticateUser = (email, password) => {
-    const match = users.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase()
-    );
-    if (!match) {
-      return { ok: false, error: 'No account found for that email address.' };
+  // Authentication handlers (server-side verified via Apps Script when connected)
+  const authenticateUser = async (email, password) => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      return { ok: false, error: 'Email and password are required.' };
     }
-    if (match.password && match.password !== password) {
-      return { ok: false, error: 'Incorrect email or password.' };
-    }
-    setCurrentUserId(match.id);
-    setIsAuthenticated(true);
-    setAuthModalOpen(false);
-    addToast('Signed In', `Welcome back, ${match.name}!`, 'success');
-    return { ok: true };
-  };
 
-  const authenticateWithOtp = (email, otpCode) => {
-    const match = users.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase()
-    );
-    if (!match) {
-      return { ok: false, error: 'No account found for that email address.' };
+    if (sheetsUrl) {
+      try {
+        const res = await loginViaSheets(sheetsUrl, cleanEmail, password);
+        const loggedUser = res.user;
+        if (
+          isAdminRoute &&
+          loggedUser.role !== ROLES.ADMIN &&
+          loggedUser.role !== ROLES.PROJECT_MANAGER
+        ) {
+          return { ok: false, error: 'Access denied. Admin or Project Manager role required for /admin.' };
+        }
+        setUsers((prev) => {
+          const exists = prev.some((u) => u.id === loggedUser.id);
+          return exists ? prev.map((u) => (u.id === loggedUser.id ? loggedUser : u)) : [...prev, loggedUser];
+        });
+        setCurrentUserId(loggedUser.id);
+        sessionStorage.setItem(
+          'tenspick_auth_session',
+          JSON.stringify({ userId: loggedUser.id, role: loggedUser.role })
+        );
+        setIsAuthenticated(true);
+        setAuthModalOpen(false);
+        addToast('Signed In', `Welcome back, ${loggedUser.name}.`, 'success');
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err.message || 'Invalid email or password.' };
+      }
     }
-    if (!otpCode || otpCode.trim().length < 4) {
-      return { ok: false, error: 'Enter a valid OTP code (e.g. 492810).' };
+
+    // Local fallback when Google Sheets URL is not configured
+    const match = users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (!match || (match.password && match.password !== password)) {
+      return { ok: false, error: 'Invalid email or password.' };
+    }
+    if (isAdminRoute && match.role !== ROLES.ADMIN && match.role !== ROLES.PROJECT_MANAGER) {
+      return { ok: false, error: 'Access denied. Admin or Project Manager role required for /admin.' };
     }
     setCurrentUserId(match.id);
+    sessionStorage.setItem(
+      'tenspick_auth_session',
+      JSON.stringify({ userId: match.id, role: match.role })
+    );
     setIsAuthenticated(true);
     setAuthModalOpen(false);
-    addToast('OTP Verified', `Signed in as ${match.name}.`, 'success');
+    addToast('Signed In', `Welcome back, ${match.name}.`, 'success');
     return { ok: true };
   };
 
   const signOut = () => {
+    sessionStorage.removeItem('tenspick_auth_session');
+    setCurrentUserId('');
     setIsAuthenticated(false);
-    setAuthModalOpen(true);
-    addToast('Signed Out', 'Please sign in to access your Tenspick Client Space.', 'info');
+    setAuthModalOpen(false);
+    addToast('Signed Out', 'You have been signed out securely.', 'info');
   };
 
+  // Scope projects by role: Admins/PMs/Team see all; Clients only see their assigned projects
+  const isInternalStaff =
+    currentPersona.role === ROLES.ADMIN ||
+    currentPersona.role === ROLES.PROJECT_MANAGER ||
+    currentPersona.role === ROLES.TEAM_MEMBER;
+
+  const visibleProjects = isInternalStaff
+    ? projects
+    : projects.filter(
+        (p) =>
+          !p.clientEmail ||
+          p.clientEmail.toLowerCase() === (currentPersona.email || '').toLowerCase()
+      );
+
   // Current active project object
-  const currentProject = projects.find((p) => p.id === selectedProjectId) || projects[0] || null;
+  const currentProject =
+    visibleProjects.find((p) => p.id === selectedProjectId) || visibleProjects[0] || null;
 
   // Computed live Admin Metrics from active state
   const computedAvgRating = (() => {
@@ -1223,6 +1321,50 @@ export const PortalProvider = ({ children }) => {
     return newFile;
   };
 
+  const updateFile = (fileId, { name, category }) => {
+    let updatedRow = null;
+    setFiles((prev) =>
+      prev.map((f) => {
+        if (f.id === fileId) {
+          updatedRow = {
+            ...f,
+            name: name !== undefined ? name.trim() : f.name,
+            category: category !== undefined ? category : f.category,
+          };
+          return updatedRow;
+        }
+        return f;
+      })
+    );
+    if (updatedRow) {
+      syncRowToSheets('files', updatedRow);
+      addToast('File Updated', `${updatedRow.name} updated in Google Sheets.`, 'success');
+    }
+  };
+
+  const deleteFile = async (fileId) => {
+    const target = files.find((f) => f.id === fileId);
+    if (!target) return;
+    setFiles((prev) => prev.filter((f) => f.id !== fileId));
+    if (sheetsUrl) {
+      inFlightWritesRef.current += 1;
+      setSheetsSyncStatus('syncing');
+      try {
+        await deleteRowFromSheets(sheetsUrl, 'files', fileId, target.driveFileId || null);
+        setSheetsSyncStatus('synced');
+        setLastSyncedAt(new Date().toLocaleTimeString());
+      } catch (err) {
+        setSheetsSyncStatus('error');
+        setSheetsError(err.message);
+        addToast('Delete Warning', err.message, 'warning');
+      } finally {
+        inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
+      }
+    }
+    logProjectActivity(target.projectId, currentPersona.name, `Deleted file: ${target.name}`, 'upload');
+    addToast('File Deleted', `${target.name} removed from Google Sheets & Drive.`, 'info');
+  };
+
   // 12. PM / Admin Upload Deliverable (supports real Google Drive upload)
   const uploadDeliverable = async (deliverableData) => {
     let resolvedPreviewUrl =
@@ -1401,13 +1543,46 @@ export const PortalProvider = ({ children }) => {
     }
   };
 
-  const changeUserPassword = (newPassword) => {
+  const changeUserPassword = async (newPassword) => {
     if (!newPassword || newPassword.length < 6) {
       addToast('Password Too Short', 'Please use at least 6 characters.', 'warning');
       return false;
     }
+    if (sheetsUrl) {
+      try {
+        await changePasswordViaSheets(sheetsUrl, currentPersona.id, newPassword);
+        addToast('Password Updated', 'Your new password has been saved securely.', 'success');
+        return true;
+      } catch (err) {
+        addToast('Password Update Failed', err.message, 'warning');
+        return false;
+      }
+    }
     updateUserProfile({ password: newPassword });
     return true;
+  };
+
+  const deleteUser = async (userId) => {
+    if (userId === currentPersona.id) {
+      addToast('Action Blocked', 'You cannot delete the currently signed-in account.', 'warning');
+      return;
+    }
+    setUsers((prev) => prev.filter((u) => u.id !== userId));
+    if (sheetsUrl) {
+      await deleteRowFromSheets(sheetsUrl, 'users', userId).catch(() => {});
+    }
+    addToast('User Removed', 'Account deleted from Google Sheets.', 'info');
+  };
+
+  const deleteProject = async (projectId) => {
+    setProjects((prev) => prev.filter((p) => p.id !== projectId));
+    if (selectedProjectId === projectId) {
+      setSelectedProjectId('');
+    }
+    if (sheetsUrl) {
+      await deleteRowFromSheets(sheetsUrl, 'projects', projectId).catch(() => {});
+    }
+    addToast('Project Deleted', `${projectId} removed from Google Sheets.`, 'info');
   };
 
   const toggleHandoverItem = (projectId, itemId) => {
@@ -1483,12 +1658,13 @@ export const PortalProvider = ({ children }) => {
     }
   };
 
-  const createProject = ({ name, serviceType, expectedDate, summary }) => {
+  const createProject = ({ name, serviceType, expectedDate, summary, clientEmail = '' }) => {
     const newId = `TP-2026-${Math.floor(100 + Math.random() * 900)}`;
     const today = new Date().toISOString().split('T')[0];
     const newProject = {
       id: newId,
       name,
+      clientEmail: clientEmail.trim(),
       serviceType,
       status: 'In Progress',
       progress: 10,
@@ -1608,8 +1784,10 @@ export const PortalProvider = ({ children }) => {
         ROLES,
         isAuthenticated,
         setIsAuthenticated,
+        isAdminRoute,
+        navigateToAdmin,
+        navigateToPortal,
         authenticateUser,
-        authenticateWithOtp,
         signOut,
         authModalOpen,
         setAuthModalOpen,
@@ -1624,6 +1802,7 @@ export const PortalProvider = ({ children }) => {
         adminCreateUser,
         toggleUserApproval,
         changeUserPassword,
+        deleteUser,
 
         // Navigation
         activeTab,
@@ -1645,7 +1824,8 @@ export const PortalProvider = ({ children }) => {
         syncNow: () => pullFromSheets(sheetsUrl, { silent: false }),
 
         // Data Stores
-        projects,
+        projects: visibleProjects,
+        allProjects: projects,
         deliverables,
         serviceTemplates: SERVICE_DELIVERABLES_TEMPLATES,
         feedbackItems,
@@ -1678,12 +1858,15 @@ export const PortalProvider = ({ children }) => {
         bookMeeting,
         sendMessage,
         uploadFile,
+        updateFile,
+        deleteFile,
         uploadDeliverable,
         togglePublishTestimonial,
         toggleHandoverItem,
         fulfillClientNeed,
         createProject,
         updateProjectStatus,
+        deleteProject,
 
         // Modals & UI Controls
         previewDeliverable,

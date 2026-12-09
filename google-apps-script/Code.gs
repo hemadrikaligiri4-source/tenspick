@@ -1,18 +1,20 @@
 /**
- * Tenspick Client Portal — Full Live Backend (Google Sheets + Google Drive + Email + Calendar)
+ * Tenspick Client Portal — Secure Full-Stack Backend (Google Sheets + Google Drive + Email + Calendar)
  *
- * SETUP INSTRUCTIONS (~2 minutes):
- * 1. Open https://sheets.new to create a Google Sheet (e.g. "Tenspick Portal Database").
- * 2. Click Extensions -> Apps Script.
- * 3. Delete any code in Code.gs and paste this entire script.
- * 4. Optional: Set ADMIN_NOTIFICATION_EMAIL below if you want email alerts sent to your inbox.
- * 5. Click Save (Ctrl+S).
- * 6. Click Deploy -> New deployment -> Web app:
- *      - Execute as: Me
- *      - Who has access: Anyone
- * 7. Click Deploy, authorize Sheets + Drive + Mail + Calendar permissions when prompted,
- *    and copy the Web app URL (https://script.google.com/macros/s/.../exec).
- * 8. Paste that URL into the Portal ("Connect Sheets" button or .env VITE_GOOGLE_SHEETS_URL).
+ * SECURITY & CRUD FEATURES:
+ * - Passwords are NEVER returned by GET ?action=pull
+ * - Server-side login verification via POST ?action=login
+ * - Full Create / Retrieve / Modify / Delete across all 13 Sheet tabs
+ * - Real Google Drive upload & trash-on-delete for Files & Deliverables
+ *
+ * SETUP INSTRUCTIONS:
+ * 1. Open your Google Sheet -> Extensions -> Apps Script.
+ * 2. Paste this entire file and save (Ctrl+S).
+ * 3. (Recommended) In Apps Script -> Project Settings -> Script Properties,
+ *    add property: ADMIN_PASSWORD = your_strong_admin_password
+ *    (If not set, the password in the 'users' sheet row is used.)
+ * 4. Click Deploy -> Manage deployments -> Edit -> Version: New version -> Deploy
+ *    (Or Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone).
  */
 
 var ADMIN_NOTIFICATION_EMAIL = ''; // Optional: e.g. 'contact@tenspick.com'
@@ -40,6 +42,19 @@ function jsonResponse(payload) {
   );
 }
 
+function stripSensitiveFields(userObj) {
+  if (!userObj) return userObj;
+  var copy = {};
+  var keys = Object.keys(userObj);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (k !== 'password') {
+      copy[k] = userObj[k];
+    }
+  }
+  return copy;
+}
+
 function doGet(e) {
   try {
     var action = (e && e.parameter && e.parameter.action) || 'pull';
@@ -60,7 +75,15 @@ function doGet(e) {
       for (var i = 0; i < COLLECTIONS.length; i++) {
         var name = COLLECTIONS[i];
         var rows = readSheetAsObjects(ss, name);
-        data[name] = rows;
+        if (name === 'users') {
+          var safeUsers = [];
+          for (var u = 0; u < rows.length; u++) {
+            safeUsers.push(stripSensitiveFields(rows[u]));
+          }
+          data[name] = safeUsers;
+        } else {
+          data[name] = rows;
+        }
         if (rows.length > 0) {
           hasAnyData = true;
         }
@@ -98,13 +121,77 @@ function doPost(e) {
       });
     }
 
+    // Server-side authentication (passwords never leave Apps Script)
+    if (action === 'login') {
+      var loginEmail = String(body.email || '').trim().toLowerCase();
+      var loginPassword = String(body.password || '');
+      if (!loginEmail || !loginPassword) {
+        return jsonResponse({ ok: false, error: 'Email and password are required.' });
+      }
+
+      var allUsers = readSheetAsObjects(ss, 'users');
+      var matchedUser = null;
+      for (var i = 0; i < allUsers.length; i++) {
+        if (String(allUsers[i].email || '').trim().toLowerCase() === loginEmail) {
+          matchedUser = allUsers[i];
+          break;
+        }
+      }
+
+      if (!matchedUser) {
+        return jsonResponse({ ok: false, error: 'Invalid email or password.' });
+      }
+
+      var expectedPass = String(matchedUser.password || '');
+      // Allow Script Property ADMIN_PASSWORD override for admin role
+      if (matchedUser.role === 'admin') {
+        var propPass = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
+        if (propPass) {
+          expectedPass = String(propPass);
+        }
+      }
+
+      if (!expectedPass || expectedPass !== loginPassword) {
+        return jsonResponse({ ok: false, error: 'Invalid email or password.' });
+      }
+
+      return jsonResponse({
+        ok: true,
+        user: stripSensitiveFields(matchedUser),
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    if (action === 'change_password') {
+      var userId = body.userId;
+      var newPassword = String(body.newPassword || '');
+      if (!userId || newPassword.length < 6) {
+        return jsonResponse({ ok: false, error: 'Valid userId and password (min 6 chars) required.' });
+      }
+      var userSheet = getOrCreateSheet(ss, 'users');
+      var usersList = readSheetAsObjects(ss, 'users');
+      var targetUser = null;
+      for (var ui = 0; ui < usersList.length; ui++) {
+        if (String(usersList[ui].id) === String(userId)) {
+          targetUser = usersList[ui];
+          break;
+        }
+      }
+      if (!targetUser) {
+        return jsonResponse({ ok: false, error: 'User not found.' });
+      }
+      targetUser.password = newPassword;
+      upsertObjectInSheet(userSheet, targetUser);
+      return jsonResponse({ ok: true, timestamp: new Date().toISOString() });
+    }
+
     if (action === 'seed_all') {
       var seedData = body.data || {};
       var force = Boolean(body.force);
       var seededTabs = [];
 
-      for (var i = 0; i < COLLECTIONS.length; i++) {
-        var colName = COLLECTIONS[i];
+      for (var j = 0; j < COLLECTIONS.length; j++) {
+        var colName = COLLECTIONS[j];
         var rows = seedData[colName];
         if (!Array.isArray(rows)) continue;
 
@@ -134,6 +221,18 @@ function doPost(e) {
       }
 
       var targetSheet = getOrCreateSheet(ss, sheetName);
+
+      // Preserve existing password if updating a user without sending password
+      if (sheetName === 'users' && !rowObj.password) {
+        var existingUsers = readSheetAsObjects(ss, 'users');
+        for (var eu = 0; eu < existingUsers.length; eu++) {
+          if (String(existingUsers[eu].id) === String(rowObj.id) && existingUsers[eu].password) {
+            rowObj.password = existingUsers[eu].password;
+            break;
+          }
+        }
+      }
+
       upsertObjectInSheet(targetSheet, rowObj);
 
       if (body.notifyEmail && body.notifySubject && body.notifyBody) {
@@ -144,6 +243,38 @@ function doPost(e) {
         ok: true,
         sheet: sheetName,
         id: rowObj.id,
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    if (action === 'delete_row') {
+      var delSheetName = body.sheet;
+      var delId = body.id;
+      var driveFileId = body.driveFileId;
+
+      if (!delSheetName || !delId) {
+        return jsonResponse({ ok: false, error: 'delete_row requires sheet and id' });
+      }
+
+      var delSheet = ss.getSheetByName(delSheetName);
+      var deleted = false;
+      if (delSheet) {
+        deleted = deleteObjectFromSheet(delSheet, delId);
+      }
+
+      if (driveFileId) {
+        try {
+          DriveApp.getFileById(String(driveFileId)).setTrashed(true);
+        } catch (driveErr) {
+          // Ignore if already trashed or inaccessible
+        }
+      }
+
+      return jsonResponse({
+        ok: true,
+        sheet: delSheetName,
+        id: delId,
+        deleted: deleted,
         timestamp: new Date().toISOString(),
       });
     }
@@ -276,10 +407,6 @@ function getOrCreateDriveFolder(folderName) {
 function safeSendEmail(to, subject, body) {
   var target = (to || ADMIN_NOTIFICATION_EMAIL || '').trim();
   if (!target || target.indexOf('@') === -1) return false;
-  // Skip placeholder demo domain so real quota isn't wasted on bounces
-  if (target.toLowerCase().indexOf('@acmecorp.io') !== -1 && !ADMIN_NOTIFICATION_EMAIL) {
-    return false;
-  }
   try {
     MailApp.sendEmail({
       to: target,
@@ -482,4 +609,25 @@ function upsertObjectInSheet(sheet, rowObj) {
 
   applySafeTextFormatting(sheet, existingHeaders, targetRowIndex, 1);
   sheet.getRange(targetRowIndex, 1, 1, existingHeaders.length).setValues([rowValues]);
+}
+
+function deleteObjectFromSheet(sheet, id) {
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return false;
+
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
+    return String(h || '').trim();
+  });
+  var idColIndex = headers.indexOf('id');
+  if (idColIndex === -1) return false;
+
+  var idValues = sheet.getRange(2, idColIndex + 1, lastRow - 1, 1).getValues();
+  for (var i = idValues.length - 1; i >= 0; i--) {
+    if (String(idValues[i][0]) === String(id)) {
+      sheet.deleteRow(i + 2);
+      return true;
+    }
+  }
+  return false;
 }

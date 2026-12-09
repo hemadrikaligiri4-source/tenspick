@@ -22,6 +22,9 @@ export const Sidebar = ({ isOpen, onClose }) => {
   const {
     activeTab,
     setActiveTab,
+    isAdminRoute,
+    currentPersona,
+    ROLES,
     projects,
     selectedProjectId,
     setSelectedProjectId,
@@ -30,6 +33,10 @@ export const Sidebar = ({ isOpen, onClose }) => {
     invoices,
     tickets,
   } = usePortal();
+
+  const isStaffAdmin =
+    isAdminRoute &&
+    (currentPersona.role === ROLES.ADMIN || currentPersona.role === ROLES.PROJECT_MANAGER);
 
   // Badges calculation
   const pendingDeliverables = deliverables.filter(
@@ -169,32 +176,34 @@ export const Sidebar = ({ isOpen, onClose }) => {
             );
           })}
 
-          {/* Admin Panel Section */}
-          <div className="pt-3 mt-3 border-t border-white/10">
-            <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-400 flex items-center justify-between">
-              <span>Tenspick Agency</span>
-              <span className="text-[9px] bg-purple-900/60 px-1 rounded text-purple-300 border border-purple-500/30">
-                Staff & Admin
-              </span>
-            </div>
-            <button
-              onClick={() => {
-                setActiveTab('admin');
-                onClose();
-              }}
-              className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
-                activeTab === 'admin'
-                  ? 'bg-purple-900/60 text-purple-200 border border-purple-500/50 shadow-lg'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <ShieldCheck className="h-4 w-4 text-purple-400" />
-                <span>Admin & Operations</span>
+          {/* Admin Panel Section (Only visible on /admin when signed in as Admin/PM) */}
+          {isStaffAdmin && (
+            <div className="pt-3 mt-3 border-t border-white/10">
+              <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-400 flex items-center justify-between">
+                <span>Tenspick Agency</span>
+                <span className="text-[9px] bg-purple-900/60 px-1 rounded text-purple-300 border border-purple-500/30">
+                  Admin
+                </span>
               </div>
-              <ChevronRight className="h-3.5 w-3.5 text-slate-500 group-hover:translate-x-0.5 transition" />
-            </button>
-          </div>
+              <button
+                onClick={() => {
+                  setActiveTab('admin');
+                  onClose();
+                }}
+                className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
+                  activeTab === 'admin'
+                    ? 'bg-purple-900/60 text-purple-200 border border-purple-500/50 shadow-lg'
+                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <ShieldCheck className="h-4 w-4 text-purple-400" />
+                  <span>Admin & Operations</span>
+                </div>
+                <ChevronRight className="h-3.5 w-3.5 text-slate-500 group-hover:translate-x-0.5 transition" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Bottom Agency Support Card */}

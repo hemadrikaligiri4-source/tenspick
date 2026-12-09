@@ -107,6 +107,31 @@ export async function syncCollectionToSheets(url, sheet, rows) {
   });
 }
 
+export async function deleteRowFromSheets(url, sheet, id, driveFileId = null) {
+  return postToSheets(url, {
+    action: 'delete_row',
+    sheet,
+    id,
+    driveFileId,
+  });
+}
+
+export async function loginViaSheets(url, email, password) {
+  return postToSheets(url, {
+    action: 'login',
+    email,
+    password,
+  });
+}
+
+export async function changePasswordViaSheets(url, userId, newPassword) {
+  return postToSheets(url, {
+    action: 'change_password',
+    userId,
+    newPassword,
+  });
+}
+
 export function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
     if (file.size > MAX_DRIVE_UPLOAD_BYTES) {
