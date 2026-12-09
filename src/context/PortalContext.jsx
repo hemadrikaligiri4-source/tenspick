@@ -126,14 +126,14 @@ export const PortalProvider = ({ children }) => {
   });
 
   const currentPersona = users.find((u) => u.id === currentUserId) || {
-    id: 'guest',
+    id: 'client-workspace',
     role: ROLES.CLIENT,
-    name: 'Guest',
+    name: 'Client Workspace',
     email: '',
     company: 'Tenspick Client',
     title: 'Client',
     avatar: '',
-    canApprove: false,
+    canApprove: true,
   };
 
   // Current selected project
@@ -675,10 +675,12 @@ export const PortalProvider = ({ children }) => {
 
   const visibleProjects = isInternalStaff
     ? projects
+    : !currentPersona.email
+    ? projects
     : projects.filter(
         (p) =>
           !p.clientEmail ||
-          p.clientEmail.toLowerCase() === (currentPersona.email || '').toLowerCase()
+          p.clientEmail.toLowerCase() === currentPersona.email.toLowerCase()
       );
 
   // Current active project object

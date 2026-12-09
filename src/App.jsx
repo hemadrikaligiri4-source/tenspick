@@ -39,6 +39,8 @@ const PortalApp = () => {
     activeTab,
     isAuthenticated,
     isAdminRoute,
+    currentPersona,
+    ROLES,
     authenticateUser,
     navigateToPortal,
   } = usePortal();
@@ -61,21 +63,24 @@ const PortalApp = () => {
     }
   };
 
-  if (!isAuthenticated) {
+  const isAdminAuthorized =
+    isAuthenticated &&
+    (currentPersona.role === ROLES.ADMIN ||
+      currentPersona.role === ROLES.PROJECT_MANAGER);
+
+  if (isAdminRoute && !isAdminAuthorized) {
     return (
       <div className="min-h-screen bg-[#090b13] text-slate-100 flex items-center justify-center p-4 font-sans">
         <div className="relative w-full max-w-md rounded-3xl border border-white/15 bg-[#0f121e] p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="text-center space-y-1.5">
             <span className="inline-block rounded-full bg-purple-500/20 border border-purple-500/30 px-3 py-1 text-[11px] font-bold text-purple-300 uppercase tracking-wider">
-              {isAdminRoute ? 'Tenspick Admin Portal' : 'Tenspick Client Space'}
+              Tenspick Admin Portal
             </span>
             <h1 className="text-2xl font-extrabold text-white tracking-tight">
-              {isAdminRoute ? 'Admin Sign In' : 'Sign In to Your Workspace'}
+              Admin Sign In
             </h1>
             <p className="text-xs text-slate-400">
-              {isAdminRoute
-                ? 'Authorized Tenspick administrators and project managers only.'
-                : 'Enter your registered email and password to access your project.'}
+              Authorized Tenspick administrators and project managers only.
             </p>
           </div>
 
@@ -87,13 +92,13 @@ const PortalApp = () => {
 
           <form onSubmit={handleGateLogin} className="space-y-4 text-xs">
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
+              <label className="block text-slate-300 font-semibold mb-1">Admin Email</label>
               <input
                 type="email"
                 required
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="name@company.com"
+                placeholder="admin@tenspick.com"
                 className="w-full rounded-xl bg-slate-950 border border-white/10 px-3.5 py-2.5 text-white focus:border-purple-500 focus:outline-none"
               />
             </div>
@@ -115,7 +120,7 @@ const PortalApp = () => {
               disabled={isLoggingIn}
               className="w-full rounded-xl bg-gradient-to-r from-[#6C4CC4] to-[#825de0] py-2.5 font-bold text-white shadow-lg shadow-purple-600/30 hover:brightness-110 disabled:opacity-50 transition"
             >
-              {isLoggingIn ? 'Verifying...' : isAdminRoute ? 'Sign In to Admin Panel' : 'Sign In to Client Portal'}
+              {isLoggingIn ? 'Verifying...' : 'Sign In to Admin Panel'}
             </button>
           </form>
 
@@ -123,15 +128,13 @@ const PortalApp = () => {
             <a href="mailto:contact@tenspick.com" className="text-purple-400 hover:underline">
               contact@tenspick.com
             </a>
-            {isAdminRoute && (
-              <button
-                type="button"
-                onClick={navigateToPortal}
-                className="text-slate-300 hover:text-white underline"
-              >
-                Back to Client Portal
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={navigateToPortal}
+              className="text-slate-300 hover:text-white underline"
+            >
+              Back to Client Portal
+            </button>
           </div>
         </div>
         <ToastContainer />
