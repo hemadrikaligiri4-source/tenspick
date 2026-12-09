@@ -62,7 +62,10 @@ export const AdminPanelView = () => {
   const [newProjSummary, setNewProjSummary] = useState('');
 
   // New Invoice form state
-  const [invProjectId, setInvProjectId] = useState(projects[0]?.id || 'TP-2026-014');
+  const [invProjectId, setInvProjectId] = useState('');
+  const activeInvProjectId = projects.some((p) => p.id === invProjectId)
+    ? invProjectId
+    : projects[0]?.id || '';
   const [invType, setInvType] = useState('Milestone Payment');
   const [invAmount, setInvAmount] = useState('50000');
 
@@ -127,9 +130,13 @@ export const AdminPanelView = () => {
 
   const handleCreateInvoice = (e) => {
     e.preventDefault();
+    if (!activeInvProjectId) {
+      addToast('No Project Selected', 'Create a project first before issuing an invoice.', 'warning');
+      return;
+    }
     if (!invType.trim() || !invAmount) return;
     createInvoice({
-      projectId: invProjectId,
+      projectId: activeInvProjectId,
       type: invType.trim(),
       amount: Number(invAmount),
     });
@@ -333,7 +340,12 @@ export const AdminPanelView = () => {
             </h3>
 
             <div className="divide-y divide-white/5">
-              {projects.map((proj) => (
+              {projects.length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-400">
+                  No projects created yet. Click "Create New Client Project" above to add your first project.
+                </p>
+              ) : (
+              projects.map((proj) => (
                 <div
                   key={proj.id}
                   className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
@@ -397,7 +409,8 @@ export const AdminPanelView = () => {
                     </button>
                   </div>
                 </div>
-              ))}
+              ))
+              )}
             </div>
           </div>
         </div>
@@ -547,7 +560,8 @@ export const AdminPanelView = () => {
                     </button>
                   </div>
                 </div>
-              ))}
+              ))
+              )}
             </div>
           </div>
         </div>
@@ -641,15 +655,19 @@ export const AdminPanelView = () => {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <select
-                value={invProjectId}
+                value={activeInvProjectId}
                 onChange={(e) => setInvProjectId(e.target.value)}
                 className="rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white"
               >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.id} — {p.name}
-                  </option>
-                ))}
+                {projects.length === 0 ? (
+                  <option value="">No projects yet</option>
+                ) : (
+                  projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.id} — {p.name}
+                    </option>
+                  ))
+                )}
               </select>
               <input
                 type="text"

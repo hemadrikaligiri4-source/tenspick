@@ -90,7 +90,7 @@ export const DashboardView = () => {
     (i) => i.projectId === currentProject.id && i.status === 'Pending'
   );
 
-  const pendingClientNeeds = currentProject.clientNeeds.filter(
+  const pendingClientNeeds = (currentProject.clientNeeds || []).filter(
     (n) => n.status === 'Pending'
   );
 
@@ -335,7 +335,7 @@ export const DashboardView = () => {
               Process Roadmap
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {currentProject.milestones.map((ms, idx) => (
+              {(currentProject.milestones || []).map((ms, idx) => (
                 <div
                   key={ms.id}
                   className={`rounded-2xl border p-3.5 transition ${
@@ -443,7 +443,7 @@ export const DashboardView = () => {
           <div className="mt-4 pt-4 border-t border-white/10 text-xs flex items-center justify-between">
             <span className="text-slate-400">Revisions Used:</span>
             <span className="font-mono font-bold text-amber-300">
-              {currentProject.revisions.used} of {currentProject.revisions.included} cycles
+              {currentProject.revisions?.used || 0} of {currentProject.revisions?.included || 3} cycles
             </span>
           </div>
         </div>
@@ -550,11 +550,17 @@ export const DashboardView = () => {
             >
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <img
-                    src={msg.senderAvatar}
-                    alt={msg.sender}
-                    className="h-6 w-6 rounded-full object-cover ring-1 ring-purple-500/30"
-                  />
+                  {msg.senderAvatar ? (
+                    <img
+                      src={msg.senderAvatar}
+                      alt={msg.sender}
+                      className="h-6 w-6 rounded-full object-cover ring-1 ring-purple-500/30"
+                    />
+                  ) : (
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-600/30 text-[10px] font-bold text-purple-200 uppercase">
+                      {(msg.sender || 'TP').slice(0, 2)}
+                    </div>
+                  )}
                   <span className="font-semibold text-slate-200">{msg.sender}</span>
                   {msg.isWeeklyUpdate && (
                     <span className="rounded bg-purple-500/30 px-1.5 py-0.5 text-[9px] font-bold text-purple-200 uppercase">

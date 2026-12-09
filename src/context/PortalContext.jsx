@@ -628,7 +628,15 @@ export const PortalProvider = ({ children }) => {
         addToast('Signed In', `Welcome back, ${loggedUser.name}.`, 'success');
         return { ok: true };
       } catch (err) {
-        return { ok: false, error: err.message || 'Invalid email or password.' };
+        const msg = String(err.message || '');
+        if (msg.includes('Unknown POST action: login')) {
+          return {
+            ok: false,
+            error:
+              'Your Google Apps Script deployment is outdated. Paste the latest Code.gs and click Deploy -> Manage deployments -> Edit -> New version -> Deploy.',
+          };
+        }
+        return { ok: false, error: msg || 'Invalid email or password.' };
       }
     }
 

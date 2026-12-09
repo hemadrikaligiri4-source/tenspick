@@ -183,11 +183,34 @@ export const DeliverablePreviewModal = () => {
                 pinMode ? 'cursor-crosshair ring-2 ring-purple-500/50' : 'cursor-default'
               }`}
             >
-              <img
-                src={previewDeliverable.previewUrl}
-                alt={previewDeliverable.name}
-                className="max-h-full max-w-full object-contain pointer-events-none rounded-xl"
-              />
+              {['image_prototype', 'branding_assets', 'workflow_diagram'].includes(previewDeliverable.fileType) ||
+              /\.(png|jpg|jpeg|webp|gif|svg)$/i.test(previewDeliverable.previewUrl || '') ||
+              (previewDeliverable.previewUrl || '').includes('drive.google.com/thumbnail') ? (
+                <img
+                  src={previewDeliverable.previewUrl}
+                  alt={previewDeliverable.name}
+                  className="max-h-full max-w-full object-contain pointer-events-none rounded-xl"
+                />
+              ) : (
+                <div className="p-8 text-center max-w-md space-y-3">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-600/20 border border-purple-500/30 text-purple-300">
+                    <ExternalLink className="h-6 w-6" />
+                  </div>
+                  <h4 className="text-sm font-bold text-white">{previewDeliverable.name}</h4>
+                  <p className="text-xs text-slate-400">
+                    External deliverable ({previewDeliverable.fileType}). Click below to open the live build or document.
+                  </p>
+                  <a
+                    href={previewDeliverable.previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2 text-xs font-bold text-white hover:bg-purple-500 transition"
+                  >
+                    <span>Open Deliverable Link</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              )}
 
               {/* Render Existing Pinned Annotations */}
               {previewDeliverable.pinAnnotations?.map((pin, idx) => (
