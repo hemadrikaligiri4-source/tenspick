@@ -52,13 +52,13 @@ export const Navbar = ({ onToggleSidebar }) => {
   const totalNotifications = pendingDeliverables + pendingInvoices + openTickets;
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-[#0d0f17]/90 backdrop-blur-md">
-      <div className="flex h-16 items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip border-b border-white/10 bg-[#0d0f17]/90 backdrop-blur-md">
+      <div className="flex h-16 items-center justify-between gap-2 px-3 sm:px-6">
         {/* Left: Brand & Project Switcher */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           <button
             onClick={onToggleSidebar}
-            className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white lg:hidden"
+            className="rounded-lg p-1.5 sm:p-2 text-slate-300 hover:bg-white/5 hover:text-white lg:hidden shrink-0"
             title="Toggle Menu"
           >
             <Layers className="h-5 w-5" />
@@ -67,21 +67,21 @@ export const Navbar = ({ onToggleSidebar }) => {
           {/* Logo */}
           <div
             onClick={() => setActiveTab('dashboard')}
-            className="flex cursor-pointer items-center gap-3 group"
+            className="flex cursor-pointer items-center gap-2 sm:gap-3 group min-w-0"
           >
-            <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6C4CC4] via-[#8B5CF6] to-[#c084fc] shadow-lg shadow-purple-500/20 ring-1 ring-white/20 transition-transform group-hover:scale-105">
-              <Sparkles className="h-5 w-5 text-white" />
+            <div className="relative flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6C4CC4] via-[#8B5CF6] to-[#c084fc] shadow-lg shadow-purple-500/20 ring-1 ring-white/20 transition-transform group-hover:scale-105">
+              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-extrabold tracking-tight text-white text-lg">
+                <span className="font-extrabold tracking-tight text-white text-base sm:text-lg truncate">
                   Tenspick
                 </span>
-                <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-300 uppercase border border-purple-500/30">
+                <span className="hidden sm:inline-block rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-300 uppercase border border-purple-500/30">
                   Client Portal
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 tracking-wide font-medium">
+              <p className="hidden sm:block text-[11px] text-slate-400 tracking-wide font-medium">
                 From Spark to Scale
               </p>
             </div>
@@ -113,7 +113,7 @@ export const Navbar = ({ onToggleSidebar }) => {
         </div>
 
         {/* Right Actions: Sync Status, Account Badge, Contact, Notifications, Profile */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Google Sheets Live Sync Status Pill */}
           <button
             type="button"
@@ -123,7 +123,7 @@ export const Navbar = ({ onToggleSidebar }) => {
                 setActiveTab('admin');
               }
             }}
-            className={`flex items-center gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold transition ${
+            className={`flex items-center gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1.5 text-[10px] sm:text-[11px] font-semibold transition ${
               sheetsSyncStatus === 'synced'
                 ? 'bg-emerald-950/50 border-emerald-500/30 text-emerald-300'
                 : sheetsSyncStatus === 'syncing' || sheetsSyncStatus === 'connecting'
@@ -139,7 +139,7 @@ export const Navbar = ({ onToggleSidebar }) => {
             }
           >
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-2 w-2 rounded-full shrink-0 ${
                 sheetsSyncStatus === 'synced'
                   ? 'bg-emerald-400 animate-pulse'
                   : sheetsSyncStatus === 'syncing' || sheetsSyncStatus === 'connecting'
@@ -149,7 +149,7 @@ export const Navbar = ({ onToggleSidebar }) => {
                   : 'bg-amber-400'
               }`}
             />
-            <span>
+            <span className="hidden sm:inline">
               {sheetsSyncStatus === 'synced'
                 ? 'Sheets Live'
                 : sheetsSyncStatus === 'syncing' || sheetsSyncStatus === 'connecting'
@@ -157,6 +157,9 @@ export const Navbar = ({ onToggleSidebar }) => {
                 : sheetsSyncStatus === 'error'
                 ? 'Sync Error'
                 : 'Local Mode'}
+            </span>
+            <span className="sm:hidden">
+              {sheetsSyncStatus === 'synced' ? 'Live' : sheetsSyncStatus === 'error' ? 'Err' : 'Sync'}
             </span>
           </button>
 
@@ -210,7 +213,7 @@ export const Navbar = ({ onToggleSidebar }) => {
             </button>
 
             {notifDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-white/15 bg-[#121522] p-3 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] sm:w-80 max-w-sm rounded-2xl border border-white/15 bg-[#121522] p-3 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between border-b border-white/10 pb-2">
                   <h4 className="text-xs font-bold text-white uppercase tracking-wider">
                     Notifications & Alerts
@@ -294,24 +297,27 @@ export const Navbar = ({ onToggleSidebar }) => {
                 setProfileDropdownOpen(!profileDropdownOpen);
                 setNotifDropdownOpen(false);
               }}
-              className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900/60 p-1 hover:border-purple-500/40 transition"
+              className="flex items-center gap-1.5 sm:gap-2 rounded-xl border border-white/10 bg-slate-900/60 p-1 pr-2 hover:border-purple-500/40 transition max-w-[140px] sm:max-w-none"
             >
               {currentPersona.avatar ? (
                 <img
                   src={currentPersona.avatar}
                   alt={currentPersona.name}
-                  className="h-7 w-7 rounded-lg object-cover ring-1 ring-purple-500/40"
+                  className="h-7 w-7 shrink-0 rounded-lg object-cover ring-1 ring-purple-500/40"
                 />
               ) : (
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-600/40 text-[11px] font-bold text-white uppercase">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-600/40 text-[11px] font-bold text-white uppercase">
                   {currentPersona.name.slice(0, 2)}
                 </div>
               )}
-              <ChevronDown className="h-3 w-3 text-slate-400 mr-1 hidden sm:block" />
+              <span className="text-[11px] font-semibold text-slate-200 truncate sm:hidden">
+                {currentPersona.name}
+              </span>
+              <ChevronDown className="h-3 w-3 text-slate-400 shrink-0 hidden sm:block" />
             </button>
 
             {profileDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-white/15 bg-[#121522] p-2 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] sm:w-64 max-w-xs rounded-2xl border border-white/15 bg-[#121522] p-2 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-150">
                 <div className="px-3 py-2 border-b border-white/10">
                   <p className="font-semibold text-slate-100 text-xs">{currentPersona.name}</p>
                   <p className="text-[11px] text-slate-400 truncate">{currentPersona.email}</p>

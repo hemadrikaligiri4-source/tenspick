@@ -128,17 +128,17 @@ export const HomeView = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#090b13] text-slate-100 font-sans selection:bg-purple-500/30">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#090b13] text-slate-100 font-sans selection:bg-purple-500/30">
       {/* Top Navigation */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#090b13]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6C4CC4] via-[#8B5CF6] to-[#c084fc] shadow-lg shadow-purple-500/25 ring-1 ring-white/20">
-              <Sparkles className="h-5 w-5 text-white" />
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6C4CC4] via-[#8B5CF6] to-[#c084fc] shadow-lg shadow-purple-500/25 ring-1 ring-white/20">
+              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
             </div>
-            <div>
-              <span className="text-lg font-extrabold tracking-tight text-white">Tenspick</span>
-              <p className="text-[11px] font-medium text-purple-300 -mt-0.5">From Spark to Scale</p>
+            <div className="min-w-0">
+              <span className="text-base sm:text-lg font-extrabold tracking-tight text-white block truncate">Tenspick</span>
+              <p className="text-[10px] sm:text-[11px] font-medium text-purple-300 -mt-0.5 truncate">From Spark to Scale</p>
             </div>
           </div>
 
@@ -154,7 +154,7 @@ export const HomeView = () => {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -162,7 +162,7 @@ export const HomeView = () => {
                 setError('');
                 document.getElementById('client-access')?.scrollIntoView({ behavior: 'smooth' });
               }}
-              className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition"
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition"
             >
               Sign In
             </button>
@@ -173,7 +173,7 @@ export const HomeView = () => {
                 setError('');
                 document.getElementById('client-access')?.scrollIntoView({ behavior: 'smooth' });
               }}
-              className="rounded-xl bg-gradient-to-r from-[#6C4CC4] to-[#825de0] px-4 py-2 text-xs font-bold text-white shadow-lg shadow-purple-600/25 hover:brightness-110 transition"
+              className="rounded-xl bg-gradient-to-r from-[#6C4CC4] to-[#825de0] px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-white shadow-lg shadow-purple-600/25 hover:brightness-110 transition"
             >
               Register
             </button>

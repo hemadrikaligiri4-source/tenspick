@@ -145,7 +145,7 @@ export const AdminPanelView = () => {
   };
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-300">
+    <div className="space-y-6 pb-12 w-full min-w-0 max-w-full overflow-x-hidden animate-in fade-in duration-300">
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -173,7 +173,7 @@ export const AdminPanelView = () => {
       </div>
 
       {/* KPI Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-xl">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
             Avg Client Rating
@@ -219,7 +219,7 @@ export const AdminPanelView = () => {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-xl">
+        <div className="col-span-2 sm:col-span-1 rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-xl">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
             Active Revisions
           </span>
@@ -232,7 +232,7 @@ export const AdminPanelView = () => {
       </div>
 
       {/* Admin Subtabs */}
-      <div className="flex items-center gap-2 border-b border-white/10 pb-2 text-xs overflow-x-auto">
+      <div className="flex items-center gap-2 border-b border-white/10 pb-2 text-xs overflow-x-auto max-w-full">
         {[
           { id: 'analytics', label: `Projects (${projects.length})` },
           { id: 'users', label: `Users & Logins (${users.length})` },
@@ -240,12 +240,12 @@ export const AdminPanelView = () => {
           { id: 'billing', label: `Invoices & UTR (${invoices.length})` },
           { id: 'testimonials', label: `Testimonials (${testimonials.length})` },
           { id: 'templates', label: 'Service Templates' },
-          { id: 'sheets', label: sheetsSyncStatus === 'synced' ? 'Google Sheets Live ✓' : 'Google Sheets Sync' },
+          { id: 'sheets', label: sheetsSyncStatus === 'synced' ? 'Google Sheets Live' : 'Google Sheets Sync' },
         ].map((tab) => (
           <button
             key={tab.id}
             onClick={() => setAdminTab(tab.id)}
-            className={`rounded-xl px-4 py-2 font-semibold transition whitespace-nowrap ${
+            className={`shrink-0 rounded-xl px-3.5 sm:px-4 py-2 font-semibold transition whitespace-nowrap ${
               adminTab === tab.id
                 ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
                 : 'text-slate-400 hover:text-white hover:bg-white/5'

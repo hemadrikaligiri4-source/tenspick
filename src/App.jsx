@@ -185,17 +185,17 @@ const PortalApp = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#090b13] text-slate-100 flex flex-col font-sans selection:bg-purple-600/30 selection:text-purple-200">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#090b13] text-slate-100 flex flex-col font-sans selection:bg-purple-600/30 selection:text-purple-200">
       {/* Navbar with Role Switcher, WhatsApp Direct, Notifications */}
       <Navbar onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
 
       {/* Main Layout Area */}
-      <div className="flex flex-1 w-full">
+      <div className="flex flex-1 w-full min-w-0">
         {/* Sidebar Navigation */}
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
         {/* Content Pane */}
-        <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 min-h-[calc(100vh-4rem)] overflow-x-hidden">
+        <main className="flex-1 min-w-0 w-full max-w-7xl mx-auto p-3 sm:p-6 lg:p-8 min-h-[calc(100vh-4rem)] overflow-x-hidden">
           {renderActiveView()}
         </main>
       </div>
