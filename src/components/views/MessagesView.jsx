@@ -24,13 +24,13 @@ export const MessagesView = () => {
   const [notifyWhatsApp, setNotifyWhatsApp] = useState(true);
   const [notifyEmail, setNotifyEmail] = useState(true);
 
-  const projectMessages = messages.filter(
-    (m) => m.projectId === currentProject.id
-  );
+  const projectMessages = currentProject
+    ? messages.filter((m) => m.projectId === currentProject.id)
+    : [];
 
   const handleSend = (e) => {
     e.preventDefault();
-    if (!inputMessage.trim()) return;
+    if (!inputMessage.trim() || !currentProject) return;
 
     sendMessage({
       projectId: currentProject.id,
@@ -98,10 +98,12 @@ export const MessagesView = () => {
             <div className="h-3 w-3 rounded-full bg-emerald-400 animate-pulse" />
             <div>
               <h3 className="text-xs font-bold text-white">
-                #{currentProject.id} — {currentProject.name} Channel
+                {currentProject ? `#${currentProject.id} — ${currentProject.name} Channel` : 'No Active Project Selected'}
               </h3>
               <p className="text-[11px] text-slate-400">
-                Tenspick Squad ({currentProject.pm.name}, {currentProject.teamMembers.map(t => t.name).join(', ')})
+                {currentProject
+                  ? `Tenspick Squad (${currentProject.pm?.name || 'PM'}${currentProject.teamMembers?.length ? ', ' + currentProject.teamMembers.map((t) => t.name).join(', ') : ''})`
+                  : 'Create or select a project to start messaging'}
               </p>
             </div>
           </div>

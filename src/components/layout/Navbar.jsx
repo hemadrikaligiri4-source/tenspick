@@ -93,11 +93,17 @@ export const Navbar = ({ onToggleSidebar }) => {
                 onChange={(e) => setSelectedProjectId(e.target.value)}
                 className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer pr-2"
               >
-                {projects.map((proj) => (
-                  <option key={proj.id} value={proj.id} className="bg-slate-900 text-slate-100">
-                    {proj.id} — {proj.name} ({proj.progress}%)
+                {projects.length === 0 ? (
+                  <option value="" className="bg-slate-900 text-slate-300">
+                    No active projects yet
                   </option>
-                ))}
+                ) : (
+                  projects.map((proj) => (
+                    <option key={proj.id} value={proj.id} className="bg-slate-900 text-slate-100">
+                      {proj.id} — {proj.name} ({proj.progress}%)
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>
@@ -197,11 +203,17 @@ export const Navbar = ({ onToggleSidebar }) => {
                           : 'text-slate-300 hover:bg-white/5'
                       }`}
                     >
-                      <img
-                        src={persona.avatar}
-                        alt={persona.name}
-                        className="h-8 w-8 rounded-full object-cover ring-1 ring-purple-500/30"
-                      />
+                      {persona.avatar ? (
+                        <img
+                          src={persona.avatar}
+                          alt={persona.name}
+                          className="h-8 w-8 rounded-full object-cover ring-1 ring-purple-500/30"
+                        />
+                      ) : (
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-purple-600/30 text-[11px] font-bold text-purple-200 ring-1 ring-purple-500/30 uppercase">
+                          {persona.name.slice(0, 2)}
+                        </div>
+                      )}
                       <div className="flex-1 min-w-0">
                         <div className="font-medium text-slate-200 truncate flex items-center justify-between">
                           <span>{persona.name}</span>
@@ -337,11 +349,17 @@ export const Navbar = ({ onToggleSidebar }) => {
               }}
               className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900/60 p-1 hover:border-purple-500/40 transition"
             >
-              <img
-                src={currentPersona.avatar}
-                alt={currentPersona.name}
-                className="h-7 w-7 rounded-lg object-cover ring-1 ring-purple-500/40"
-              />
+              {currentPersona.avatar ? (
+                <img
+                  src={currentPersona.avatar}
+                  alt={currentPersona.name}
+                  className="h-7 w-7 rounded-lg object-cover ring-1 ring-purple-500/40"
+                />
+              ) : (
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-600/40 text-[11px] font-bold text-white uppercase">
+                  {currentPersona.name.slice(0, 2)}
+                </div>
+              )}
               <ChevronDown className="h-3 w-3 text-slate-400 mr-1 hidden sm:block" />
             </button>
 

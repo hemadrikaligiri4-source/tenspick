@@ -181,7 +181,7 @@ export const FinalFeedbackModal = () => {
                 Section C — Net Promoter Score (NPS)
               </h4>
               <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-purple-200">
-                Score: {npsScore} / 10 ({npsScore >= 9 ? 'Promoter 🌟' : npsScore >= 7 ? 'Passive' : 'Needs Follow-up'})
+                Score: {npsScore} / 10 ({npsScore >= 9 ? 'Promoter' : npsScore >= 7 ? 'Passive' : 'Needs Follow-up'})
               </span>
             </div>
             <p className="text-slate-300">

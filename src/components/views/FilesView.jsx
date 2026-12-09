@@ -25,9 +25,9 @@ export const FilesView = () => {
     'Client Assets',
   ];
 
-  const projectFiles = files.filter(
-    (f) => f.projectId === currentProject.id
-  );
+  const projectFiles = currentProject
+    ? files.filter((f) => f.projectId === currentProject.id)
+    : files;
 
   const filteredFiles = projectFiles.filter((f) => {
     if (selectedCategory === 'All') return true;
@@ -40,7 +40,7 @@ export const FilesView = () => {
     setIsUploading(true);
     try {
       await uploadFile({
-        projectId: currentProject.id,
+        projectId: currentProject?.id || 'general',
         name: fileName.trim() || selectedFileObj?.name,
         category: fileCategory,
         fileObj: selectedFileObj,
@@ -135,7 +135,7 @@ export const FilesView = () => {
                 required={!selectedFileObj}
                 value={fileName}
                 onChange={(e) => setFileName(e.target.value)}
-                placeholder="e.g., Acme_Product_Catalog_HiRes.zip"
+                placeholder="e.g., Brand_Assets_Package.zip"
                 className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white focus:border-purple-500 focus:outline-none"
               />
             </div>

@@ -37,9 +37,9 @@ export const DeliverablesView = () => {
 
   const statuses = ['All', 'Under Review', 'Delivered', 'Changes Requested', 'Approved'];
 
-  const projectDeliverables = deliverables.filter(
-    (d) => d.projectId === currentProject.id
-  );
+  const projectDeliverables = currentProject
+    ? deliverables.filter((d) => d.projectId === currentProject.id)
+    : [];
 
   const filteredDeliverables = projectDeliverables.filter((d) => {
     if (statusFilter === 'All') return true;
@@ -138,8 +138,12 @@ export const DeliverablesView = () => {
             </div>
 
             <div className="text-xs text-slate-400">
-              Showing <strong className="text-white">{filteredDeliverables.length}</strong> items for{' '}
-              <strong className="text-purple-300">{currentProject.id}</strong>
+              Showing <strong className="text-white">{filteredDeliverables.length}</strong> items
+              {currentProject && (
+                <>
+                  {' '}for <strong className="text-purple-300">{currentProject.id}</strong>
+                </>
+              )}
             </div>
           </div>
 

@@ -19,10 +19,9 @@ export const PaymentModal = () => {
     payInvoice,
   } = usePortal();
 
-  const [paymentTab, setPaymentTab] = useState('upi'); // 'upi' | 'bank' | 'card'
+  const [paymentTab, setPaymentTab] = useState('upi'); // 'upi' | 'bank'
   const [copiedField, setCopiedField] = useState(null);
   const [transactionRef, setTransactionRef] = useState('');
-  const [isProcessing, setIsProcessing] = useState(false);
 
   if (activeActionModal !== 'payment' || !modalPayload) return null;
 
@@ -37,11 +36,7 @@ export const PaymentModal = () => {
   )}`;
 
   const methodLabel =
-    paymentTab === 'upi'
-      ? 'UPI Instant Transfer'
-      : paymentTab === 'bank'
-      ? 'NEFT / RTGS Bank Transfer'
-      : 'Online Gateway';
+    paymentTab === 'upi' ? 'UPI Transfer' : 'NEFT / RTGS Bank Transfer';
 
   const handleSubmitProof = (e) => {
     e.preventDefault();
@@ -49,15 +44,6 @@ export const PaymentModal = () => {
     payInvoice(modalPayload.id, methodLabel, transactionRef.trim());
     setTransactionRef('');
     setActiveActionModal(null);
-  };
-
-  const handleSimulateInstant = () => {
-    setIsProcessing(true);
-    setTimeout(() => {
-      setIsProcessing(false);
-      payInvoice(modalPayload.id, `${methodLabel} (Instant Demo)`);
-      setActiveActionModal(null);
-    }, 900);
   };
 
   return (
@@ -108,7 +94,7 @@ export const PaymentModal = () => {
         </div>
 
         {/* Payment Methods Tabs */}
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-950 p-1 border border-white/10 mb-4 text-xs font-semibold">
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1 border border-white/10 mb-4 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setPaymentTab('upi')}
@@ -131,19 +117,7 @@ export const PaymentModal = () => {
             }`}
           >
             <Building2 className="h-3.5 w-3.5" />
-            <span>Bank Transfer</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPaymentTab('card')}
-            className={`flex items-center justify-center gap-1.5 py-2 rounded-lg transition ${
-              paymentTab === 'card'
-                ? 'bg-purple-600 text-white shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <CreditCard className="h-3.5 w-3.5" />
-            <span>Gateway / Demo</span>
+            <span>Bank Transfer (NEFT/RTGS)</span>
           </button>
         </div>
 
@@ -234,23 +208,15 @@ export const PaymentModal = () => {
           </div>
         )}
 
-        {/* Tab 3: Card / Gateway */}
-        {paymentTab === 'card' && (
-          <div className="rounded-2xl bg-white/[0.02] border border-white/5 p-4 mb-4 text-xs space-y-2">
-            <p className="text-slate-300 leading-relaxed">
-              For automated credit card / netbanking checkout, connect your Razorpay or Stripe payment link. For testing now, click the instant test button below.
-            </p>
-          </div>
-        )}
-
         {/* Submit Real UTR / Transaction Ref (Syncs to Google Sheets for Admin Verification) */}
-        <form onSubmit={handleSubmitProof} className="space-y-2.5 mb-3 pt-3 border-t border-white/10 text-xs">
+        <form onSubmit={handleSubmitProof} className="space-y-2.5 pt-3 border-t border-white/10 text-xs">
           <label className="block font-semibold text-slate-200">
             Paid via UPI / NEFT? Enter UTR / Transaction Reference ID:
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
+              required
               value={transactionRef}
               onChange={(e) => setTransactionRef(e.target.value)}
               placeholder="e.g. UTR 632189402198"
@@ -261,24 +227,13 @@ export const PaymentModal = () => {
               disabled={!transactionRef.trim()}
               className="rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-500 disabled:opacity-40 transition"
             >
-              Submit Proof
+              Submit Payment Proof
             </button>
           </div>
+          <p className="text-[11px] text-slate-400">
+            Your payment reference is logged to Google Sheets for verification by the Tenspick accounts team.
+          </p>
         </form>
-
-        {/* Instant Demo Clearance Button */}
-        <button
-          disabled={isProcessing}
-          onClick={handleSimulateInstant}
-          className="w-full flex items-center justify-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 py-2.5 text-xs font-semibold text-slate-300 hover:text-white disabled:opacity-50 transition"
-        >
-          <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <span>
-            {isProcessing
-              ? 'Processing...'
-              : `Mark Paid Immediately (Demo Test: ₹${modalPayload.totalAmount.toLocaleString()})`}
-          </span>
-        </button>
       </div>
     </div>
   );

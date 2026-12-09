@@ -18,9 +18,9 @@ export const InvoicesView = () => {
     ROLES,
   } = usePortal();
 
-  const projectInvoices = invoices.filter(
-    (i) => i.projectId === currentProject.id
-  );
+  const projectInvoices = currentProject
+    ? invoices.filter((i) => i.projectId === currentProject.id)
+    : invoices;
 
   const isAdminOrPM =
     currentPersona.role === ROLES.ADMIN ||

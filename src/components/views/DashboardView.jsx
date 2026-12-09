@@ -27,14 +27,59 @@ export const DashboardView = () => {
     setSelectedProjectId,
     deliverables,
     invoices,
-    tickets,
     messages,
     setActiveTab,
+    setAdminSubTab,
     setPreviewDeliverable,
     setActiveActionModal,
     setModalPayload,
-    setOnboardingOpen,
+    ROLES,
   } = usePortal();
+
+  if (!currentProject) {
+    const isAdminOrPM =
+      currentPersona.role === ROLES.ADMIN || currentPersona.role === ROLES.PROJECT_MANAGER;
+    return (
+      <div className="space-y-6 pb-12 animate-in fade-in duration-300">
+        <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-[#17142b] via-[#101324] to-[#0c0f1c] p-6 sm:p-8 shadow-xl">
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div>
+              <span className="rounded-full bg-purple-500/20 border border-purple-500/30 px-3 py-1 text-xs font-bold text-purple-300">
+                Tenspick Client Space
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-3">
+                Welcome, {currentPersona.name}
+              </h1>
+              <p className="text-sm text-slate-300 mt-1 max-w-xl">
+                No projects have been created yet. {isAdminOrPM ? 'Create your first client project in Admin & Operations to get started.' : 'Your Tenspick Project Manager will publish your project workspace shortly.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {isAdminOrPM && (
+                <button
+                  onClick={() => {
+                    setAdminSubTab('analytics');
+                    setActiveTab('admin');
+                  }}
+                  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#6C4CC4] to-[#825de0] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-purple-600/20 hover:brightness-110 transition"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>Create First Project</span>
+                </button>
+              )}
+              <button
+                onClick={() => setActiveActionModal('meeting')}
+                className="flex items-center gap-2 rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-white/10 transition"
+              >
+                <Video className="h-4 w-4 text-purple-300" />
+                <span>Book a Call</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Pending actions waiting for client (Section 5)
   const pendingDeliverables = deliverables.filter(
@@ -78,7 +123,7 @@ export const DashboardView = () => {
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Welcome back, {currentPersona.name.split(' ')[0]} 👋
+              Welcome back, {currentPersona.name.split(' ')[0]}
             </h1>
             <p className="text-sm text-slate-300 mt-1 max-w-xl">
               Tracking your project with <strong className="text-purple-300">{currentPersona.company}</strong> from Spark to Scale.
@@ -344,14 +389,20 @@ export const DashboardView = () => {
             </div>
 
             <div className="flex items-center gap-3.5 mb-4">
-              <img
-                src={currentProject.pm.avatar}
-                alt={currentProject.pm.name}
-                className="h-14 w-14 rounded-2xl object-cover ring-2 ring-purple-500/40 shadow-lg shadow-purple-500/20"
-              />
+              {currentProject.pm?.avatar ? (
+                <img
+                  src={currentProject.pm.avatar}
+                  alt={currentProject.pm.name}
+                  className="h-14 w-14 rounded-2xl object-cover ring-2 ring-purple-500/40 shadow-lg shadow-purple-500/20"
+                />
+              ) : (
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-600/30 text-base font-bold text-purple-200 ring-2 ring-purple-500/40 uppercase">
+                  {(currentProject.pm?.name || 'TP').slice(0, 2)}
+                </div>
+              )}
               <div>
-                <h3 className="text-base font-bold text-white">{currentProject.pm.name}</h3>
-                <p className="text-xs text-purple-300 font-medium">{currentProject.pm.role}</p>
+                <h3 className="text-base font-bold text-white">{currentProject.pm?.name || 'Tenspick PM'}</h3>
+                <p className="text-xs text-purple-300 font-medium">{currentProject.pm?.role || 'Project Manager'}</p>
                 <p className="text-[11px] text-slate-400 mt-0.5">Tenspick Creative & Tech</p>
               </div>
             </div>

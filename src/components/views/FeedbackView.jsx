@@ -29,13 +29,13 @@ export const FeedbackView = () => {
   const [activeTab, setActiveTab] = useState('change_requests'); // 'change_requests' | 'checkins' | 'final'
 
   // Filter change requests for current project
-  const projectChangeRequests = feedbackItems.filter(
-    (f) => f.projectId === currentProject.id
-  );
+  const projectChangeRequests = currentProject
+    ? feedbackItems.filter((f) => f.projectId === currentProject.id)
+    : feedbackItems;
 
-  const projectCheckins = milestoneCheckins.filter(
-    (c) => c.projectId === currentProject.id
-  );
+  const projectCheckins = currentProject
+    ? milestoneCheckins.filter((c) => c.projectId === currentProject.id)
+    : milestoneCheckins;
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-300">

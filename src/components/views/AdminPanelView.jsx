@@ -269,7 +269,7 @@ export const AdminPanelView = () => {
                   required
                   value={newProjName}
                   onChange={(e) => setNewProjName(e.target.value)}
-                  placeholder="Project Name (e.g. Acme AI CRM)"
+                  placeholder="Project Name (e.g. Company Web Platform)"
                   className="rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white focus:border-purple-500 focus:outline-none"
                 />
                 <select
@@ -477,11 +477,17 @@ export const AdminPanelView = () => {
                   className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                 >
                   <div className="flex items-center gap-3">
-                    <img
-                      src={u.avatar}
-                      alt={u.name}
-                      className="h-9 w-9 rounded-full object-cover ring-1 ring-purple-500/30"
-                    />
+                    {u.avatar ? (
+                      <img
+                        src={u.avatar}
+                        alt={u.name}
+                        className="h-9 w-9 rounded-full object-cover ring-1 ring-purple-500/30"
+                      />
+                    ) : (
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-600/30 text-xs font-bold text-purple-200 ring-1 ring-purple-500/30 uppercase">
+                        {u.name.slice(0, 2)}
+                      </div>
+                    )}
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-white">{u.name}</span>

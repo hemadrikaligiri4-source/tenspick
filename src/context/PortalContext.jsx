@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import {
   ROLES,
   PERSONAS,
+  DEFAULT_HANDOVER_CHECKLIST,
   INITIAL_PROJECTS,
   INITIAL_DELIVERABLES,
   SERVICE_DELIVERABLES_TEMPLATES,
@@ -52,11 +53,22 @@ const STORAGE_KEYS = {
 const INITIAL_USERS = PERSONAS.map((p) => ({
   ...p,
   password: p.password || 'tenspick123',
-  billingAddress: p.billingAddress || '100 Innovation Parkway, Suite 400, Austin, TX 78701',
+  billingAddress: p.billingAddress || '',
   notifyOnUpload: p.notifyOnUpload !== undefined ? p.notifyOnUpload : true,
   notifyOnWhatsApp: p.notifyOnWhatsApp !== undefined ? p.notifyOnWhatsApp : true,
   notifyWeeklyDigest: p.notifyWeeklyDigest !== undefined ? p.notifyWeeklyDigest : true,
 }));
+
+// Clear old demo localStorage data once when upgrading to clean production schema v2
+if (typeof window !== 'undefined' && !localStorage.getItem('tenspick_schema_v2')) {
+  Object.values(STORAGE_KEYS).forEach((k) => {
+    if (k !== STORAGE_KEYS.sheetsUrl) {
+      localStorage.removeItem(k);
+    }
+  });
+  localStorage.removeItem('tenspick_persona');
+  localStorage.setItem('tenspick_schema_v2', 'true');
+}
 
 function readStored(key, fallback) {
   try {
@@ -78,7 +90,7 @@ export const PortalProvider = ({ children }) => {
   const currentPersona = users.find((u) => u.id === currentUserId) || users[0] || INITIAL_USERS[0];
 
   // Current selected project
-  const [selectedProjectId, setSelectedProjectId] = useState('TP-2026-014');
+  const [selectedProjectId, setSelectedProjectId] = useState('');
 
   // Active Navigation Tab & Admin Subtab
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -531,8 +543,8 @@ export const PortalProvider = ({ children }) => {
     if (!match) {
       return { ok: false, error: 'No account found for that email address.' };
     }
-    if (match.password && match.password !== password && password !== '••••••••••••') {
-      return { ok: false, error: 'Incorrect password. Demo password is "tenspick123".' };
+    if (match.password && match.password !== password) {
+      return { ok: false, error: 'Incorrect email or password.' };
     }
     setCurrentUserId(match.id);
     setIsAuthenticated(true);
@@ -565,11 +577,11 @@ export const PortalProvider = ({ children }) => {
   };
 
   // Current active project object
-  const currentProject = projects.find((p) => p.id === selectedProjectId) || projects[0];
+  const currentProject = projects.find((p) => p.id === selectedProjectId) || projects[0] || null;
 
   // Computed live Admin Metrics from active state
   const computedAvgRating = (() => {
-    if (!finalFeedbacks || finalFeedbacks.length === 0) return INITIAL_ADMIN_METRICS.averageRating;
+    if (!finalFeedbacks || finalFeedbacks.length === 0) return 0;
     let total = 0;
     let count = 0;
     finalFeedbacks.forEach((f) => {
@@ -578,19 +590,34 @@ export const PortalProvider = ({ children }) => {
         count += 1;
       });
     });
-    return count > 0 ? Number((total / count).toFixed(1)) : INITIAL_ADMIN_METRICS.averageRating;
+    return count > 0 ? Number((total / count).toFixed(1)) : 0;
   })();
 
   const computedNps = (() => {
-    if (!finalFeedbacks || finalFeedbacks.length === 0) return INITIAL_ADMIN_METRICS.nps;
-    const avg = finalFeedbacks.reduce((s, f) => s + (Number(f.npsScore) || 0), 0) / finalFeedbacks.length;
-    return Math.round(avg * 10) - 22 >= 0 ? Math.round((avg - 5) * 20) : INITIAL_ADMIN_METRICS.nps;
+    if (!finalFeedbacks || finalFeedbacks.length === 0) return 0;
+    const promoters = finalFeedbacks.filter((f) => Number(f.npsScore) >= 9).length;
+    const detractors = finalFeedbacks.filter((f) => Number(f.npsScore) <= 6).length;
+    return Math.round(((promoters - detractors) / finalFeedbacks.length) * 100);
   })();
+
+  const computedOnTimeRate = (() => {
+    const completed = projects.filter((p) => p.status === 'Completed');
+    if (completed.length === 0) return 0;
+    const onTime = completed.filter(
+      (p) => !p.actualDeliveryDate || !p.expectedDate || p.actualDeliveryDate <= p.expectedDate
+    ).length;
+    return Math.round((onTime / completed.length) * 100);
+  })();
+
+  const computedRevenue = invoices
+    .filter((i) => i.status === 'Paid')
+    .reduce((sum, i) => sum + (Number(i.totalAmount) || 0), 0);
 
   const adminMetrics = {
     ...INITIAL_ADMIN_METRICS,
     averageRating: computedAvgRating,
     nps: computedNps,
+    onTimeDeliveryRate: computedOnTimeRate,
     pendingApprovalsCount: deliverables.filter(
       (d) => d.status === 'Delivered' || d.status === 'Under Review'
     ).length,
@@ -598,6 +625,7 @@ export const PortalProvider = ({ children }) => {
     totalProjects: projects.length,
     completedProjects: projects.filter((p) => p.status === 'Completed').length,
     activeClients: users.filter((u) => u.role === ROLES.CLIENT).length,
+    totalRevenue: computedRevenue,
   };
 
   // Helper: Log activity to project and sync project row to Google Sheets
@@ -660,7 +688,7 @@ export const PortalProvider = ({ children }) => {
                 author: approverName,
                 avatar: currentPersona.avatar,
                 role: approverRole,
-                text: `✅ Deliverable officially approved. Signature: ${signatureHash}. ${approvalNotes ? `Note: ${approvalNotes}` : ''}`,
+                text: `Deliverable approved. Signature: ${signatureHash}.${approvalNotes ? ` Note: ${approvalNotes}` : ''}`,
                 timestamp,
               },
             ],
@@ -728,7 +756,7 @@ export const PortalProvider = ({ children }) => {
                 author: currentPersona.name,
                 avatar: currentPersona.avatar,
                 role: currentPersona.title || 'Client',
-                text: `⚠️ Changes Requested (Ticket #${newTicketId}): ${comments}`,
+                text: `Changes Requested (Ticket #${newTicketId}): ${comments}`,
                 timestamp: new Date().toLocaleString(),
               },
             ],
@@ -1467,8 +1495,15 @@ export const PortalProvider = ({ children }) => {
       startDate: today,
       expectedDate: expectedDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       actualDeliveryDate: null,
-      pm: INITIAL_PROJECTS[0].pm,
-      teamMembers: INITIAL_PROJECTS[0].teamMembers,
+      pm: {
+        name: currentPersona.name,
+        role: currentPersona.title || 'Project Manager',
+        email: currentPersona.email,
+        phone: currentPersona.phone || '',
+        whatsapp: currentPersona.whatsapp || '',
+        avatar: currentPersona.avatar || '',
+      },
+      teamMembers: [],
       scope: {
         summary: summary || 'Custom project engagement managed through Tenspick Client Portal.',
         items: [
@@ -1490,7 +1525,7 @@ export const PortalProvider = ({ children }) => {
         used: 0,
         policyNote: '3 major design revisions included in contract.',
       },
-      handoverChecklist: INITIAL_PROJECTS[0].handoverChecklist.map((h, i) => ({
+      handoverChecklist: DEFAULT_HANDOVER_CHECKLIST.map((h, i) => ({
         ...h,
         id: `hc_${newId}_${i}`,
         checked: false,

@@ -19,9 +19,9 @@ export const SupportView = () => {
 
   const [replyTextMap, setReplyTextMap] = useState({});
 
-  const projectTickets = tickets.filter(
-    (t) => t.projectId === currentProject.id
-  );
+  const projectTickets = currentProject
+    ? tickets.filter((t) => t.projectId === currentProject.id)
+    : tickets;
 
   const handleReply = (ticketId, statusOverride) => {
     const msg = replyTextMap[ticketId] || '';
@@ -76,9 +76,9 @@ export const SupportView = () => {
 
         <div className="flex items-center gap-4 bg-slate-950/60 border border-white/10 rounded-2xl px-4 py-3 text-xs">
           <div>
-            <span className="text-slate-400 block text-[10px]">Warranty Days Remaining:</span>
+            <span className="text-slate-400 block text-[10px]">Warranty Coverage:</span>
             <span className="font-mono text-emerald-400 font-bold text-sm">
-              47 Days of 90 Days
+              {currentProject?.status === 'Completed' ? 'Active (90-Day SLA)' : 'Starts at Handover'}
             </span>
           </div>
           <div className="h-8 w-px bg-white/10" />

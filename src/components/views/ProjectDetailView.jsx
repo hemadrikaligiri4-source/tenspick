@@ -31,6 +31,8 @@ export const ProjectDetailView = ({ onBack }) => {
 
   const [activeTab, setActiveTabLocal] = useState('scope'); // 'scope' | 'timeline' | 'needs' | 'handover' | 'activity'
 
+  if (!currentProject) return null;
+
   const projectDeliverables = deliverables.filter(
     (d) => d.projectId === currentProject.id
   );
@@ -193,14 +195,20 @@ export const ProjectDetailView = ({ onBack }) => {
             <h3 className="text-base font-bold text-white">Project Squad</h3>
             <div className="rounded-2xl border border-purple-500/30 bg-purple-950/20 p-4">
               <div className="flex items-center gap-3">
-                <img
-                  src={currentProject.pm.avatar}
-                  alt={currentProject.pm.name}
-                  className="h-10 w-10 rounded-full object-cover ring-2 ring-purple-500/40"
-                />
+                {currentProject.pm?.avatar ? (
+                  <img
+                    src={currentProject.pm.avatar}
+                    alt={currentProject.pm.name}
+                    className="h-10 w-10 rounded-full object-cover ring-2 ring-purple-500/40"
+                  />
+                ) : (
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-600/30 text-xs font-bold text-purple-200 ring-2 ring-purple-500/40 uppercase">
+                    {(currentProject.pm?.name || 'TP').slice(0, 2)}
+                  </div>
+                )}
                 <div>
-                  <h4 className="font-bold text-white text-xs">{currentProject.pm.name}</h4>
-                  <p className="text-[11px] text-purple-300">{currentProject.pm.role}</p>
+                  <h4 className="font-bold text-white text-xs">{currentProject.pm?.name}</h4>
+                  <p className="text-[11px] text-purple-300">{currentProject.pm?.role}</p>
                 </div>
               </div>
             </div>

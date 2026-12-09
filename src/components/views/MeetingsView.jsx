@@ -14,9 +14,9 @@ import { usePortal } from '../../context/PortalContext';
 export const MeetingsView = () => {
   const { meetings, currentProject, setActiveActionModal } = usePortal();
 
-  const projectMeetings = meetings.filter(
-    (m) => m.projectId === currentProject.id
-  );
+  const projectMeetings = currentProject
+    ? meetings.filter((m) => m.projectId === currentProject.id)
+    : meetings;
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-300">

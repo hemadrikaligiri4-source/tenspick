@@ -21,8 +21,8 @@ export const AuthModal = () => {
   } = usePortal();
 
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'otp' | 'forgot'
-  const [email, setEmail] = useState('sarah.jenkins@acmecorp.io');
-  const [password, setPassword] = useState('tenspick123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [authError, setAuthError] = useState('');
 
@@ -49,8 +49,8 @@ export const AuthModal = () => {
   const handleForgotPassword = (e) => {
     e.preventDefault();
     addToast(
-      'Password Help',
-      'Contact your Tenspick Project Manager or use demo password "tenspick123" for seeded accounts.',
+      'Password Reset Requested',
+      'Please contact your Tenspick Project Manager or contact@tenspick.com to reset your credentials.',
       'info'
     );
     setAuthMode('login');
@@ -100,24 +100,10 @@ export const AuthModal = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@company.com"
                   className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2.5 text-white pl-8 focus:border-purple-500 focus:outline-none"
                 />
                 <Mail className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-3" />
-              </div>
-              <div className="flex flex-wrap gap-1 mt-1.5">
-                {users.slice(0, 4).map((u) => (
-                  <button
-                    type="button"
-                    key={u.id}
-                    onClick={() => {
-                      setEmail(u.email);
-                      setAuthError('');
-                    }}
-                    className="rounded bg-white/5 hover:bg-purple-600/30 px-2 py-0.5 text-[10px] text-slate-400 hover:text-purple-200 transition"
-                  >
-                    {u.name.split(' ')[0]} ({u.role})
-                  </button>
-                ))}
               </div>
             </div>
 
@@ -138,13 +124,11 @@ export const AuthModal = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
                   className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2.5 text-white pl-8 focus:border-purple-500 focus:outline-none font-mono"
                 />
                 <Lock className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-3" />
               </div>
-              <p className="text-[10px] text-slate-500 mt-1">
-                Default demo password: <code className="text-purple-300">tenspick123</code> (verified against Google Sheets users tab)
-              </p>
             </div>
 
             <button

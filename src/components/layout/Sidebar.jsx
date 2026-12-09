@@ -115,11 +115,15 @@ export const Sidebar = ({ isOpen, onClose }) => {
               onChange={(e) => setSelectedProjectId(e.target.value)}
               className="w-full bg-slate-950 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white font-semibold focus:outline-none"
             >
-              {projects.map((proj) => (
-                <option key={proj.id} value={proj.id}>
-                  {proj.id} — {proj.name} ({proj.progress}%)
-                </option>
-              ))}
+              {projects.length === 0 ? (
+                <option value="">No active projects yet</option>
+              ) : (
+                projects.map((proj) => (
+                  <option key={proj.id} value={proj.id}>
+                    {proj.id} — {proj.name} ({proj.progress}%)
+                  </option>
+                ))
+              )}
             </select>
           </div>
 

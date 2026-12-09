@@ -87,6 +87,15 @@ export const ProjectsView = () => {
       </div>
 
       {/* Project Cards Grid */}
+      {filteredProjects.length === 0 ? (
+        <div className="rounded-3xl border border-white/10 bg-slate-900/40 p-12 text-center text-slate-400">
+          <FolderGit2 className="h-10 w-10 mx-auto text-slate-600 mb-2" />
+          <p className="text-sm font-semibold text-white">No projects found</p>
+          <p className="text-xs mt-1">
+            Create a new project in Admin & Operations or adjust your search filters.
+          </p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {filteredProjects.map((proj) => (
           <div
@@ -170,6 +179,7 @@ export const ProjectsView = () => {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 };
