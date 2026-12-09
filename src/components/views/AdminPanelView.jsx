@@ -560,8 +560,7 @@ export const AdminPanelView = () => {
                     </button>
                   </div>
                 </div>
-              ))
-              )}
+              ))}
             </div>
           </div>
         </div>
