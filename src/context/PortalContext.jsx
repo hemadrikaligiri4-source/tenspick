@@ -167,15 +167,19 @@ export const PortalProvider = ({ children }) => {
   });
 
   // Google Sheets Real-Time Sync State
+  const DEFAULT_SHEETS_URL =
+    'https://script.google.com/macros/s/AKfycbya62X5L54xyWc-6hDU7GuN82rpSz0L5UKiPflRjGYUtO1A_oZHVJr60ko9UkYcBNPe/exec';
   const [sheetsUrl, setSheetsUrl] = useState(() => {
     return (
       localStorage.getItem(STORAGE_KEYS.sheetsUrl) ||
       import.meta.env.VITE_GOOGLE_SHEETS_URL ||
-      ''
+      DEFAULT_SHEETS_URL
     );
   });
   const [sheetsSyncStatus, setSheetsSyncStatus] = useState(() =>
-    localStorage.getItem(STORAGE_KEYS.sheetsUrl) || import.meta.env.VITE_GOOGLE_SHEETS_URL
+    localStorage.getItem(STORAGE_KEYS.sheetsUrl) ||
+    import.meta.env.VITE_GOOGLE_SHEETS_URL ||
+    DEFAULT_SHEETS_URL
       ? 'connecting'
       : 'local'
   );
@@ -731,7 +735,8 @@ export const PortalProvider = ({ children }) => {
         (u.email || '').toLowerCase() === cleanId ||
         (u.username && u.username.toLowerCase() === cleanId)
     );
-    if (!match || (match.password && match.password !== password)) {
+    const expectedLocalPass = match?.password || '';
+    if (!match || !expectedLocalPass || expectedLocalPass !== password) {
       return { ok: false, error: 'Invalid email/username or password.' };
     }
     if (isAdminRoute && match.role !== ROLES.ADMIN && match.role !== ROLES.PROJECT_MANAGER) {

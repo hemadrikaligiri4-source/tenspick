@@ -96,7 +96,7 @@ export const ProjectDetailView = ({ onBack }) => {
             <div>
               <span className="text-slate-400 block text-[11px]">Revisions:</span>
               <span className="font-mono font-bold text-amber-300">
-                {currentProject.revisions.used} of {currentProject.revisions.included} Used
+                {currentProject.revisions?.used || 0} of {currentProject.revisions?.included || 3} Used
               </span>
             </div>
           </div>
@@ -124,7 +124,7 @@ export const ProjectDetailView = ({ onBack }) => {
         {[
           { id: 'scope', label: 'Scope of Work & Features' },
           { id: 'timeline', label: 'Milestone Timeline' },
-          { id: 'needs', label: `What We Need From You (${currentProject.clientNeeds.length})` },
+          { id: 'needs', label: `What We Need From You (${(currentProject.clientNeeds || []).length})` },
           { id: 'handover', label: 'Final Handover Checklist (Section 7.4)' },
           { id: 'activity', label: 'Audit Activity Log' },
         ].map((tab) => (
@@ -148,7 +148,7 @@ export const ProjectDetailView = ({ onBack }) => {
           <div className="lg:col-span-2 rounded-3xl border border-white/10 bg-slate-900/60 p-6 shadow-xl space-y-4">
             <h3 className="text-base font-bold text-white">Agreed Scope of Work</h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              {currentProject.scope.summary}
+              {currentProject.scope?.summary || 'Scope of work details will appear here once finalized.'}
             </p>
 
             <div className="space-y-2 pt-2">
@@ -156,7 +156,7 @@ export const ProjectDetailView = ({ onBack }) => {
                 Key Features & Agreed Deliverable Items:
               </h4>
               <div className="space-y-2">
-                {currentProject.scope.items.map((item, idx) => (
+                {(currentProject.scope?.items || []).map((item, idx) => (
                   <div
                     key={idx}
                     className="flex items-center justify-between rounded-xl bg-slate-950/60 border border-white/5 p-3 text-xs"
@@ -217,7 +217,7 @@ export const ProjectDetailView = ({ onBack }) => {
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                 Assigned Specialists:
               </span>
-              {currentProject.teamMembers.map((member, idx) => (
+              {(currentProject.teamMembers || []).map((member, idx) => (
                 <div
                   key={idx}
                   className="rounded-xl border border-white/5 bg-slate-950/60 p-2.5 text-xs flex justify-between items-center"
@@ -233,7 +233,7 @@ export const ProjectDetailView = ({ onBack }) => {
                 Revision Policy:
               </span>
               <p className="text-[11px] text-slate-300 leading-relaxed bg-white/[0.02] p-2.5 rounded-xl border border-white/5">
-                {currentProject.revisions.policyNote}
+                {currentProject.revisions?.policyNote || 'Standard revision policy applies.'}
               </p>
             </div>
           </div>
@@ -253,7 +253,7 @@ export const ProjectDetailView = ({ onBack }) => {
           </div>
 
           <div className="space-y-4">
-            {currentProject.milestones.map((ms, idx) => (
+            {(currentProject.milestones || []).map((ms, idx) => (
               <div
                 key={ms.id}
                 className={`rounded-2xl border p-5 transition ${
@@ -326,7 +326,7 @@ export const ProjectDetailView = ({ onBack }) => {
           </div>
 
           <div className="space-y-3">
-            {currentProject.clientNeeds.map((need) => (
+            {(currentProject.clientNeeds || []).map((need) => (
               <div
                 key={need.id}
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-white/5 bg-slate-950/60 p-4 text-xs"
@@ -387,7 +387,7 @@ export const ProjectDetailView = ({ onBack }) => {
           </div>
 
           <div className="space-y-3">
-            {currentProject.handoverChecklist.map((item) => (
+            {(currentProject.handoverChecklist || []).map((item) => (
               <button
                 type="button"
                 key={item.id}
@@ -456,7 +456,7 @@ export const ProjectDetailView = ({ onBack }) => {
           </div>
 
           <div className="space-y-2.5">
-            {currentProject.activityLog.map((log) => (
+            {(currentProject.activityLog || []).map((log) => (
               <div
                 key={log.id}
                 className="flex items-center justify-between rounded-xl border border-white/5 bg-slate-950/60 p-3 text-xs"

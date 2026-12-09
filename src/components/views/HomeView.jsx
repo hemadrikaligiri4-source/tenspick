@@ -353,7 +353,7 @@ export const HomeView = () => {
                       type="text"
                       required
                       value={regUsername}
-                      onChange={(e) => setRegUsername(e.target.value)}
+                      onChange={(e) => setRegUsername(e.target.value.replace(/\s+/g, '').toLowerCase())}
                       placeholder="e.g. john_doe"
                       className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white focus:border-purple-500 focus:outline-none"
                     />

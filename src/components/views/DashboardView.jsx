@@ -105,7 +105,11 @@ export const DashboardView = () => {
     .slice(0, 2);
 
   // Next upcoming milestone
-  const nextMilestone = currentProject.milestones.find((m) => m.status === 'In Progress') || currentProject.milestones[1];
+  const milestonesList = currentProject.milestones || [];
+  const nextMilestone =
+    milestonesList.find((m) => m.status === 'In Progress') ||
+    milestonesList[1] ||
+    milestonesList[0];
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-300">
@@ -414,7 +418,7 @@ export const DashboardView = () => {
             {/* Direct Contact links */}
             <div className="space-y-2 text-xs">
               <a
-                href={`https://wa.me/${currentProject.pm.whatsapp}`}
+                href={`https://wa.me/${currentProject.pm?.whatsapp || '919876543210'}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-between rounded-xl bg-emerald-950/40 border border-emerald-500/30 p-2.5 text-emerald-300 hover:bg-emerald-900/50 transition font-medium"
