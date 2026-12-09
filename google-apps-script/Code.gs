@@ -121,25 +121,27 @@ function doPost(e) {
       });
     }
 
-    // Server-side authentication (passwords never leave Apps Script)
+    // Server-side authentication (passwords never leave Apps Script; supports email or username)
     if (action === 'login') {
-      var loginEmail = String(body.email || '').trim().toLowerCase();
+      var loginIdentifier = String(body.email || body.identifier || '').trim().toLowerCase();
       var loginPassword = String(body.password || '');
-      if (!loginEmail || !loginPassword) {
-        return jsonResponse({ ok: false, error: 'Email and password are required.' });
+      if (!loginIdentifier || !loginPassword) {
+        return jsonResponse({ ok: false, error: 'Email/Username and password are required.' });
       }
 
       var allUsers = readSheetAsObjects(ss, 'users');
       var matchedUser = null;
       for (var i = 0; i < allUsers.length; i++) {
-        if (String(allUsers[i].email || '').trim().toLowerCase() === loginEmail) {
+        var uEmail = String(allUsers[i].email || '').trim().toLowerCase();
+        var uUsername = String(allUsers[i].username || '').trim().toLowerCase();
+        if (uEmail === loginIdentifier || (uUsername && uUsername === loginIdentifier)) {
           matchedUser = allUsers[i];
           break;
         }
       }
 
       if (!matchedUser) {
-        return jsonResponse({ ok: false, error: 'Invalid email or password.' });
+        return jsonResponse({ ok: false, error: 'Invalid email/username or password.' });
       }
 
       var expectedPass = String(matchedUser.password || '');
@@ -152,12 +154,65 @@ function doPost(e) {
       }
 
       if (!expectedPass || expectedPass !== loginPassword) {
-        return jsonResponse({ ok: false, error: 'Invalid email or password.' });
+        return jsonResponse({ ok: false, error: 'Invalid email/username or password.' });
       }
 
       return jsonResponse({
         ok: true,
         user: stripSensitiveFields(matchedUser),
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    // Public client self-registration (always assigns role='client')
+    if (action === 'register') {
+      var regName = String(body.name || '').trim();
+      var regUsername = String(body.username || '').trim().toLowerCase();
+      var regEmail = String(body.email || '').trim().toLowerCase();
+      var regCompany = String(body.company || '').trim();
+      var regPassword = String(body.password || '');
+
+      if (!regName || !regUsername || !regEmail || regPassword.length < 6) {
+        return jsonResponse({
+          ok: false,
+          error: 'Name, username, email, and a password (min 6 characters) are required.',
+        });
+      }
+
+      var regUserSheet = getOrCreateSheet(ss, 'users');
+      var existingUsers = readSheetAsObjects(ss, 'users');
+      for (var ri = 0; ri < existingUsers.length; ri++) {
+        var exEmail = String(existingUsers[ri].email || '').trim().toLowerCase();
+        var exUser = String(existingUsers[ri].username || '').trim().toLowerCase();
+        if (exEmail === regEmail) {
+          return jsonResponse({ ok: false, error: 'An account with this email already exists.' });
+        }
+        if (exUser && exUser === regUsername) {
+          return jsonResponse({ ok: false, error: 'This username is already taken.' });
+        }
+      }
+
+      var newUser = {
+        id: 'usr-' + new Date().getTime(),
+        role: 'client',
+        name: regName,
+        username: regUsername,
+        email: regEmail,
+        company: regCompany || regName,
+        title: 'Client',
+        avatar: '',
+        canApprove: true,
+        phone: '',
+        whatsapp: '',
+        gstNumber: '',
+        password: regPassword,
+        createdAt: new Date().toISOString(),
+      };
+
+      upsertObjectInSheet(regUserSheet, newUser);
+      return jsonResponse({
+        ok: true,
+        user: stripSensitiveFields(newUser),
         timestamp: new Date().toISOString(),
       });
     }

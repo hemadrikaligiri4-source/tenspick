@@ -124,6 +124,17 @@ export async function loginViaSheets(url, email, password) {
   });
 }
 
+export async function registerViaSheets(url, { name, username, email, company, password }) {
+  return postToSheets(url, {
+    action: 'register',
+    name,
+    username,
+    email,
+    company,
+    password,
+  });
+}
+
 export async function changePasswordViaSheets(url, userId, newPassword) {
   return postToSheets(url, {
     action: 'change_password',

@@ -25,6 +25,7 @@ import {
   upsertRowToSheets,
   deleteRowFromSheets,
   loginViaSheets,
+  registerViaSheets,
   changePasswordViaSheets,
   validateAppsScriptUrl,
   uploadFileToDrive,
@@ -596,16 +597,100 @@ export const PortalProvider = ({ children }) => {
     }
   };
 
-  // Authentication handlers (server-side verified via Apps Script when connected)
-  const authenticateUser = async (email, password) => {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !password) {
-      return { ok: false, error: 'Email and password are required.' };
+  // Registration handler (stores client account in Google Sheets 'users' tab)
+  const registerUser = async ({ name, username, email, company, password }) => {
+    const cleanName = (name || '').trim();
+    const cleanUsername = (username || '').trim().toLowerCase();
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanCompany = (company || '').trim();
+
+    if (!cleanName || !cleanUsername || !cleanEmail || !password || password.length < 6) {
+      return {
+        ok: false,
+        error: 'Name, username, email, and password (min 6 characters) are required.',
+      };
     }
 
     if (sheetsUrl) {
       try {
-        const res = await loginViaSheets(sheetsUrl, cleanEmail, password);
+        const res = await registerViaSheets(sheetsUrl, {
+          name: cleanName,
+          username: cleanUsername,
+          email: cleanEmail,
+          company: cleanCompany || cleanName,
+          password,
+        });
+        const createdUser = res.user;
+        setUsers((prev) => [...prev, createdUser]);
+        setCurrentUserId(createdUser.id);
+        sessionStorage.setItem(
+          'tenspick_auth_session',
+          JSON.stringify({ userId: createdUser.id, role: createdUser.role })
+        );
+        setIsAuthenticated(true);
+        addToast('Account Created', `Welcome to Tenspick, ${createdUser.name}!`, 'success');
+        return { ok: true, user: createdUser };
+      } catch (err) {
+        const msg = String(err.message || '');
+        if (msg.includes('Unknown POST action: register')) {
+          return {
+            ok: false,
+            error:
+              'Your Google Apps Script deployment is outdated. Paste the latest Code.gs and click Deploy -> Manage deployments -> Edit -> New version -> Deploy.',
+          };
+        }
+        return { ok: false, error: msg || 'Registration failed.' };
+      }
+    }
+
+    // Local fallback when Google Sheets URL is not configured
+    const dupEmail = users.some((u) => (u.email || '').toLowerCase() === cleanEmail);
+    if (dupEmail) {
+      return { ok: false, error: 'An account with this email already exists.' };
+    }
+    const dupUsername = users.some(
+      (u) => u.username && u.username.toLowerCase() === cleanUsername
+    );
+    if (dupUsername) {
+      return { ok: false, error: 'This username is already taken.' };
+    }
+
+    const newUser = {
+      id: 'usr-' + Date.now(),
+      role: ROLES.CLIENT,
+      name: cleanName,
+      username: cleanUsername,
+      email: cleanEmail,
+      company: cleanCompany || cleanName,
+      title: 'Client',
+      avatar: '',
+      canApprove: true,
+      phone: '',
+      whatsapp: '',
+      gstNumber: '',
+      password,
+    };
+    setUsers((prev) => [...prev, newUser]);
+    setCurrentUserId(newUser.id);
+    sessionStorage.setItem(
+      'tenspick_auth_session',
+      JSON.stringify({ userId: newUser.id, role: newUser.role })
+    );
+    setIsAuthenticated(true);
+    addToast('Account Created', `Welcome to Tenspick, ${newUser.name}!`, 'success');
+    return { ok: true, user: newUser };
+  };
+
+  // Authentication handlers (server-side verified via Apps Script when connected; supports email or username)
+  const authenticateUser = async (emailOrUsername, password) => {
+    const cleanId = (emailOrUsername || '').trim().toLowerCase();
+    if (!cleanId || !password) {
+      return { ok: false, error: 'Email/Username and password are required.' };
+    }
+
+    if (sheetsUrl) {
+      try {
+        const res = await loginViaSheets(sheetsUrl, cleanId, password);
         const loggedUser = res.user;
         if (
           isAdminRoute &&
@@ -626,7 +711,7 @@ export const PortalProvider = ({ children }) => {
         setIsAuthenticated(true);
         setAuthModalOpen(false);
         addToast('Signed In', `Welcome back, ${loggedUser.name}.`, 'success');
-        return { ok: true };
+        return { ok: true, user: loggedUser };
       } catch (err) {
         const msg = String(err.message || '');
         if (msg.includes('Unknown POST action: login')) {
@@ -636,14 +721,18 @@ export const PortalProvider = ({ children }) => {
               'Your Google Apps Script deployment is outdated. Paste the latest Code.gs and click Deploy -> Manage deployments -> Edit -> New version -> Deploy.',
           };
         }
-        return { ok: false, error: msg || 'Invalid email or password.' };
+        return { ok: false, error: msg || 'Invalid email/username or password.' };
       }
     }
 
     // Local fallback when Google Sheets URL is not configured
-    const match = users.find((u) => u.email.toLowerCase() === cleanEmail);
+    const match = users.find(
+      (u) =>
+        (u.email || '').toLowerCase() === cleanId ||
+        (u.username && u.username.toLowerCase() === cleanId)
+    );
     if (!match || (match.password && match.password !== password)) {
-      return { ok: false, error: 'Invalid email or password.' };
+      return { ok: false, error: 'Invalid email/username or password.' };
     }
     if (isAdminRoute && match.role !== ROLES.ADMIN && match.role !== ROLES.PROJECT_MANAGER) {
       return { ok: false, error: 'Access denied. Admin or Project Manager role required for /admin.' };
@@ -656,7 +745,7 @@ export const PortalProvider = ({ children }) => {
     setIsAuthenticated(true);
     setAuthModalOpen(false);
     addToast('Signed In', `Welcome back, ${match.name}.`, 'success');
-    return { ok: true };
+    return { ok: true, user: match };
   };
 
   const signOut = () => {
@@ -1797,6 +1886,7 @@ export const PortalProvider = ({ children }) => {
         isAdminRoute,
         navigateToAdmin,
         navigateToPortal,
+        registerUser,
         authenticateUser,
         signOut,
         authModalOpen,

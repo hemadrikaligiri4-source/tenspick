@@ -6,6 +6,7 @@ import { Footer } from './components/layout/Footer';
 import { ToastContainer } from './components/layout/ToastContainer';
 
 // Views
+import { HomeView } from './components/views/HomeView';
 import { DashboardView } from './components/views/DashboardView';
 import { ProjectsView } from './components/views/ProjectsView';
 import { DeliverablesView } from './components/views/DeliverablesView';
@@ -139,6 +140,15 @@ const PortalApp = () => {
         </div>
         <ToastContainer />
       </div>
+    );
+  }
+
+  if (!isAdminRoute && !isAuthenticated) {
+    return (
+      <>
+        <HomeView />
+        <ToastContainer />
+      </>
     );
   }
 
