@@ -1,64 +1,82 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  UserCog,
   Building2,
   Users,
   Bell,
-  Lock,
   ShieldCheck,
-  CheckCircle2,
   Plus,
-  Mail,
-  Phone,
 } from 'lucide-react';
 import { usePortal } from '../../context/PortalContext';
 
 export const ProfileSettingsView = () => {
-  const { currentPersona, addToast } = usePortal();
+  const {
+    currentPersona,
+    users,
+    ROLES,
+    updateUserProfile,
+    inviteTeamMember,
+    toggleUserApproval,
+    changeUserPassword,
+  } = usePortal();
 
-  const [company, setCompany] = useState(currentPersona.company);
-  const [name, setName] = useState(currentPersona.name);
-  const [phone, setPhone] = useState(currentPersona.phone || '+1 (555) 382-9901');
-  const [gstNumber, setGstNumber] = useState(currentPersona.gstNumber || '29ABCDE1234F1Z5');
-  const [billingAddress, setBillingAddress] = useState('100 Innovation Parkway, Suite 400, Austin, TX 78701');
+  const [company, setCompany] = useState(currentPersona.company || '');
+  const [name, setName] = useState(currentPersona.name || '');
+  const [phone, setPhone] = useState(currentPersona.phone || '');
+  const [gstNumber, setGstNumber] = useState(currentPersona.gstNumber || '');
+  const [billingAddress, setBillingAddress] = useState(currentPersona.billingAddress || '');
 
-  // Team invitations
-  const [invitedMembers, setInvitedMembers] = useState([
-    { name: 'David Chen', email: 'david.chen@acmecorp.io', role: 'Product Marketing', canApprove: false },
-    { name: 'Rachel Vance', email: 'rachel.vance@acmecorp.io', role: 'Operations Lead', canApprove: true },
-  ]);
+  // Keep form inputs synced if persona switches or Google Sheets updates
+  useEffect(() => {
+    setCompany(currentPersona.company || '');
+    setName(currentPersona.name || '');
+    setPhone(currentPersona.phone || '');
+    setGstNumber(currentPersona.gstNumber || '');
+    setBillingAddress(currentPersona.billingAddress || '');
+  }, [currentPersona]);
 
   const [newMemberName, setNewMemberName] = useState('');
   const [newMemberEmail, setNewMemberEmail] = useState('');
   const [newMemberCanApprove, setNewMemberCanApprove] = useState(false);
 
-  // Notification Preferences
-  const [notifyOnUpload, setNotifyOnUpload] = useState(true);
-  const [notifyOnWhatsApp, setNotifyOnWhatsApp] = useState(true);
-  const [notifyWeeklyDigest, setNotifyWeeklyDigest] = useState(true);
+  const [showPasswordBox, setShowPasswordBox] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+
+  const teamMembersList = users.filter(
+    (u) => u.role === ROLES.CLIENT_TEAM || (u.role === ROLES.CLIENT && u.id !== currentPersona.id)
+  );
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
-    addToast('Profile Saved', 'Your company and contact details have been updated.', 'success');
+    updateUserProfile({
+      company,
+      name,
+      phone,
+      gstNumber,
+      billingAddress,
+    });
   };
 
   const handleInviteMember = (e) => {
     e.preventDefault();
     if (!newMemberName.trim() || !newMemberEmail.trim()) return;
 
-    setInvitedMembers([
-      ...invitedMembers,
-      {
-        name: newMemberName,
-        email: newMemberEmail,
-        role: 'Client Team Member',
-        canApprove: newMemberCanApprove,
-      },
-    ]);
+    inviteTeamMember({
+      name: newMemberName,
+      email: newMemberEmail,
+      role: 'Client Team Member',
+      canApprove: newMemberCanApprove,
+    });
     setNewMemberName('');
     setNewMemberEmail('');
     setNewMemberCanApprove(false);
-    addToast('Invitation Dispatched', `Invite link emailed to ${newMemberEmail}.`, 'success');
+  };
+
+  const handlePasswordSubmit = (e) => {
+    e.preventDefault();
+    if (changeUserPassword(newPassword)) {
+      setNewPassword('');
+      setShowPasswordBox(false);
+    }
   };
 
   return (
@@ -75,7 +93,7 @@ export const ProfileSettingsView = () => {
           Profile, Team Access & Notifications
         </h1>
         <p className="text-xs text-slate-300">
-          Manage your organization details, invite colleagues with approval privileges, and set notification channels.
+          All updates save live to your Google Sheets <code className="text-purple-300">users</code> tab.
         </p>
       </div>
 
@@ -168,25 +186,28 @@ export const ProfileSettingsView = () => {
 
             {/* Existing team list */}
             <div className="space-y-2.5">
-              {invitedMembers.map((member, idx) => (
+              {teamMembersList.map((member) => (
                 <div
-                  key={idx}
-                  className="flex items-center justify-between rounded-2xl border border-white/5 bg-slate-950/60 p-3 text-xs"
+                  key={member.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl border border-white/5 bg-slate-950/60 p-3 text-xs"
                 >
                   <div>
                     <h4 className="font-bold text-white">{member.name}</h4>
-                    <span className="text-[11px] text-slate-400">{member.email} • {member.role}</span>
+                    <span className="text-[11px] text-slate-400">{member.email} • {member.title}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border ${
+                    <button
+                      type="button"
+                      onClick={() => toggleUserApproval(member.id)}
+                      className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase border transition ${
                         member.canApprove
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                          : 'bg-slate-800 text-slate-400 border-white/10'
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/30'
+                          : 'bg-slate-800 text-slate-300 border-white/10 hover:bg-slate-700'
                       }`}
+                      title="Click to toggle deliverable approval permissions"
                     >
-                      {member.canApprove ? 'Can Sign & Approve' : 'View & Comment Only'}
-                    </span>
+                      {member.canApprove ? 'Can Sign & Approve ✓' : 'View & Comment Only'}
+                    </button>
                   </div>
                 </div>
               ))}
@@ -239,7 +260,6 @@ export const ProfileSettingsView = () => {
 
         {/* Right 1 Col: Notification Preferences & Security */}
         <div className="space-y-6">
-          {/* Notification Preferences */}
           <div className="rounded-3xl border border-white/10 bg-slate-900/60 p-6 shadow-xl backdrop-blur-md space-y-4 text-xs">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Bell className="h-4 w-4 text-purple-400" />
@@ -250,8 +270,8 @@ export const ProfileSettingsView = () => {
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={notifyOnUpload}
-                  onChange={(e) => setNotifyOnUpload(e.target.checked)}
+                  checked={Boolean(currentPersona.notifyOnUpload)}
+                  onChange={(e) => updateUserProfile({ notifyOnUpload: e.target.checked })}
                   className="mt-0.5 rounded border-white/20 bg-slate-950 text-purple-600 focus:ring-0"
                 />
                 <div>
@@ -263,8 +283,8 @@ export const ProfileSettingsView = () => {
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={notifyOnWhatsApp}
-                  onChange={(e) => setNotifyOnWhatsApp(e.target.checked)}
+                  checked={Boolean(currentPersona.notifyOnWhatsApp)}
+                  onChange={(e) => updateUserProfile({ notifyOnWhatsApp: e.target.checked })}
                   className="mt-0.5 rounded border-white/20 bg-slate-950 text-emerald-500 focus:ring-0"
                 />
                 <div>
@@ -276,8 +296,8 @@ export const ProfileSettingsView = () => {
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={notifyWeeklyDigest}
-                  onChange={(e) => setNotifyWeeklyDigest(e.target.checked)}
+                  checked={Boolean(currentPersona.notifyWeeklyDigest)}
+                  onChange={(e) => updateUserProfile({ notifyWeeklyDigest: e.target.checked })}
                   className="mt-0.5 rounded border-white/20 bg-slate-950 text-purple-600 focus:ring-0"
                 />
                 <div>
@@ -288,30 +308,58 @@ export const ProfileSettingsView = () => {
             </div>
           </div>
 
-          {/* Security & 2FA */}
           <div className="rounded-3xl border border-white/10 bg-slate-900/60 p-6 shadow-xl backdrop-blur-md space-y-4 text-xs">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              <span>Security & 2FA</span>
+              <span>Security & Password</span>
             </h3>
 
             <div className="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-3.5 space-y-1">
-              <span className="font-bold text-emerald-300 block">Two-Factor OTP Authentication</span>
+              <span className="font-bold text-emerald-300 block">Two-Factor OTP Enabled</span>
               <p className="text-[11px] text-slate-300">
-                Active: One-time login codes sent to registered email & phone before critical sign-offs.
+                Credentials stored in your synced workspace directory.
               </p>
             </div>
 
-            <button
-              onClick={() => addToast('Password Reset', 'Password reset instructions sent to your email.', 'info')}
-              className="w-full rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 py-2.5 font-semibold text-slate-200 transition"
-            >
-              Change Account Password
-            </button>
+            {!showPasswordBox ? (
+              <button
+                type="button"
+                onClick={() => setShowPasswordBox(true)}
+                className="w-full rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 py-2.5 font-semibold text-slate-200 transition"
+              >
+                Change Account Password
+              </button>
+            ) : (
+              <form onSubmit={handlePasswordSubmit} className="space-y-2.5">
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password (min 6 chars)"
+                  className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white focus:border-purple-500 focus:outline-none"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswordBox(false)}
+                    className="flex-1 rounded-xl bg-white/5 py-2 text-slate-400 hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 rounded-xl bg-purple-600 py-2 font-bold text-white hover:bg-purple-500"
+                  >
+                    Save Password
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 };
-

@@ -22,8 +22,9 @@ export const Sidebar = ({ isOpen, onClose }) => {
   const {
     activeTab,
     setActiveTab,
-    currentPersona,
-    ROLES,
+    projects,
+    selectedProjectId,
+    setSelectedProjectId,
     deliverables,
     feedbackItems,
     invoices,
@@ -87,11 +88,6 @@ export const Sidebar = ({ isOpen, onClose }) => {
     { id: 'legal', label: 'Help, Terms & Privacy', icon: FileCheck2, badge: null },
   ];
 
-  // Admin Panel Tab (Available for Admin and PM, or anyone inspecting)
-  const isAdminOrPM =
-    currentPersona.role === ROLES.ADMIN ||
-    currentPersona.role === ROLES.PROJECT_MANAGER;
-
   return (
     <>
       {/* Mobile Backdrop */}
@@ -109,6 +105,24 @@ export const Sidebar = ({ isOpen, onClose }) => {
         } flex flex-col justify-between overflow-y-auto`}
       >
         <div className="p-3 space-y-1">
+          {/* Mobile Project Switcher */}
+          <div className="md:hidden mb-3 rounded-xl bg-slate-900/90 border border-white/10 p-2.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300 block mb-1">
+              Active Project
+            </span>
+            <select
+              value={selectedProjectId}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
+              className="w-full bg-slate-950 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white font-semibold focus:outline-none"
+            >
+              {projects.map((proj) => (
+                <option key={proj.id} value={proj.id}>
+                  {proj.id} — {proj.name} ({proj.progress}%)
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Main Navigation items */}
           <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Portal Menu

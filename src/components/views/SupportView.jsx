@@ -1,21 +1,34 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   LifeBuoy,
   Plus,
   Clock,
-  CheckCircle2,
-  AlertCircle,
   ShieldCheck,
-  ChevronRight,
+  Send,
+  CheckCircle2,
 } from 'lucide-react';
 import { usePortal } from '../../context/PortalContext';
 
 export const SupportView = () => {
-  const { tickets, currentProject, setActiveActionModal } = usePortal();
+  const {
+    tickets,
+    currentProject,
+    setActiveActionModal,
+    replySupportTicket,
+  } = usePortal();
+
+  const [replyTextMap, setReplyTextMap] = useState({});
 
   const projectTickets = tickets.filter(
     (t) => t.projectId === currentProject.id
   );
+
+  const handleReply = (ticketId, statusOverride) => {
+    const msg = replyTextMap[ticketId] || '';
+    if (!msg.trim() && !statusOverride) return;
+    replySupportTicket(ticketId, msg, statusOverride);
+    setReplyTextMap((prev) => ({ ...prev, [ticketId]: '' }));
+  };
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-300">
@@ -91,7 +104,7 @@ export const SupportView = () => {
               className="rounded-3xl border border-white/10 bg-slate-900/60 p-6 shadow-xl backdrop-blur-md space-y-4"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="font-mono text-xs font-bold text-blue-300 bg-blue-950 px-2.5 py-1 rounded-lg border border-blue-500/30">
                     #{tck.id}
                   </span>
@@ -134,12 +147,45 @@ export const SupportView = () => {
                   className="rounded-2xl border border-blue-500/20 bg-blue-950/20 p-3.5 text-xs text-blue-200"
                 >
                   <div className="flex justify-between items-center mb-1">
-                    <strong className="text-white">{up.author} (Tenspick Dev Squad)</strong>
+                    <strong className="text-white">{up.author}</strong>
                     <span className="text-[10px] text-blue-300 font-mono">{up.timestamp}</span>
                   </div>
                   <p className="text-slate-200">{up.message}</p>
                 </div>
               ))}
+
+              {/* Reply & Resolve Live Controls */}
+              <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-white/5 text-xs">
+                <input
+                  type="text"
+                  value={replyTextMap[tck.id] || ''}
+                  onChange={(e) =>
+                    setReplyTextMap((prev) => ({ ...prev, [tck.id]: e.target.value }))
+                  }
+                  placeholder="Write a reply or status update..."
+                  className="flex-1 rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleReply(tck.id)}
+                    className="flex items-center gap-1.5 rounded-xl bg-blue-600/20 border border-blue-500/30 px-3 py-2 font-semibold text-blue-200 hover:bg-blue-600/40 transition"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Reply</span>
+                  </button>
+                  {tck.status !== 'Resolved' && (
+                    <button
+                      type="button"
+                      onClick={() => handleReply(tck.id, 'Resolved')}
+                      className="flex items-center gap-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/30 px-3 py-2 font-semibold text-emerald-300 hover:bg-emerald-600/40 transition"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Mark Resolved</span>
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           ))
         )}
@@ -147,4 +193,3 @@ export const SupportView = () => {
     </div>
   );
 };
-

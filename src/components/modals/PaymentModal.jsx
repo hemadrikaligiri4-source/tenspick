@@ -3,11 +3,11 @@ import {
   CreditCard,
   QrCode,
   Building2,
-  CheckCircle2,
   ShieldCheck,
   X,
   Copy,
   Check,
+  ExternalLink,
 } from 'lucide-react';
 import { usePortal } from '../../context/PortalContext';
 
@@ -21,6 +21,7 @@ export const PaymentModal = () => {
 
   const [paymentTab, setPaymentTab] = useState('upi'); // 'upi' | 'bank' | 'card'
   const [copiedField, setCopiedField] = useState(null);
+  const [transactionRef, setTransactionRef] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
 
   if (activeActionModal !== 'payment' || !modalPayload) return null;
@@ -31,18 +32,37 @@ export const PaymentModal = () => {
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  const handleExecutePayment = () => {
+  const upiDeepLink = `upi://pay?pa=tenspick@icici&pn=Tenspick%20Technologies&am=${modalPayload.totalAmount}&cu=INR&tn=${encodeURIComponent(
+    modalPayload.invoiceNumber
+  )}`;
+
+  const methodLabel =
+    paymentTab === 'upi'
+      ? 'UPI Instant Transfer'
+      : paymentTab === 'bank'
+      ? 'NEFT / RTGS Bank Transfer'
+      : 'Online Gateway';
+
+  const handleSubmitProof = (e) => {
+    e.preventDefault();
+    if (!transactionRef.trim()) return;
+    payInvoice(modalPayload.id, methodLabel, transactionRef.trim());
+    setTransactionRef('');
+    setActiveActionModal(null);
+  };
+
+  const handleSimulateInstant = () => {
     setIsProcessing(true);
     setTimeout(() => {
       setIsProcessing(false);
-      payInvoice(modalPayload.id, paymentTab === 'upi' ? 'UPI Instant Transfer' : paymentTab === 'bank' ? 'NEFT / RTGS Bank Transfer' : 'Online Credit Card Gateway');
+      payInvoice(modalPayload.id, `${methodLabel} (Instant Demo)`);
       setActiveActionModal(null);
-    }, 1200);
+    }, 900);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="relative w-full max-w-lg rounded-3xl border border-purple-500/30 bg-[#0f121e] p-6 shadow-2xl">
+      <div className="relative w-full max-w-lg rounded-3xl border border-purple-500/30 bg-[#0f121e] p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
         <button
           onClick={() => setActiveActionModal(null)}
           className="absolute top-5 right-5 text-slate-400 hover:text-white p-1"
@@ -123,16 +143,15 @@ export const PaymentModal = () => {
             }`}
           >
             <CreditCard className="h-3.5 w-3.5" />
-            <span>Card / Netbanking</span>
+            <span>Gateway / Demo</span>
           </button>
         </div>
 
-        {/* Tab 1: UPI QR Code */}
+        {/* Tab 1: UPI QR Code + Deep Link */}
         {paymentTab === 'upi' && (
           <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-white/[0.02] border border-white/5 mb-4 text-center">
-            {/* SVG generated UPI QR Code graphic */}
             <div className="p-3 bg-white rounded-2xl shadow-xl ring-4 ring-purple-500/20 mb-3">
-              <svg className="w-36 h-36 text-slate-900" viewBox="0 0 100 100">
+              <svg className="w-32 h-32 text-slate-900" viewBox="0 0 100 100">
                 <rect x="0" y="0" width="30" height="30" fill="currentColor" />
                 <rect x="5" y="5" width="20" height="20" fill="white" />
                 <rect x="9" y="9" width="12" height="12" fill="currentColor" />
@@ -151,17 +170,26 @@ export const PaymentModal = () => {
               </svg>
             </div>
             <p className="text-xs font-semibold text-slate-200">
-              Scan with Google Pay, PhonePe, Paytm, or BHIM
+              Pay ₹{modalPayload.totalAmount.toLocaleString()} via Google Pay, PhonePe, or Paytm
             </p>
-            <div className="mt-2 flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-xl border border-white/10 text-xs">
-              <span className="text-purple-300 font-mono">tenspick@icici</span>
-              <button
-                type="button"
-                onClick={() => copyToClipboard('tenspick@icici', 'vpa')}
-                className="text-slate-400 hover:text-white"
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-xl border border-white/10 text-xs">
+                <span className="text-purple-300 font-mono">tenspick@icici</span>
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard('tenspick@icici', 'vpa')}
+                  className="text-slate-400 hover:text-white"
+                >
+                  {copiedField === 'vpa' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                </button>
+              </div>
+              <a
+                href={upiDeepLink}
+                className="flex items-center gap-1 rounded-xl bg-purple-600/20 border border-purple-500/30 px-3 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-600/30"
               >
-                {copiedField === 'vpa' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-              </button>
+                <span>Open UPI App</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
             </div>
           </div>
         )}
@@ -203,62 +231,55 @@ export const PaymentModal = () => {
                 </button>
               </div>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Account Type:</span>
-              <span className="text-slate-300">Current Account</span>
-            </div>
           </div>
         )}
 
-        {/* Tab 3: Online Gateway Card */}
+        {/* Tab 3: Card / Gateway */}
         {paymentTab === 'card' && (
-          <div className="rounded-2xl bg-white/[0.02] border border-white/5 p-4 mb-4 text-xs space-y-3">
-            <div>
-              <label className="block text-slate-400 mb-1">Card Number</label>
-              <input
-                type="text"
-                defaultValue="4242 •••• •••• 9842"
-                className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white font-mono"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-slate-400 mb-1">Expiry Date</label>
-                <input
-                  type="text"
-                  defaultValue="12/28"
-                  className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1">CVV / CVC</label>
-                <input
-                  type="password"
-                  defaultValue="•••"
-                  className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white font-mono"
-                />
-              </div>
-            </div>
+          <div className="rounded-2xl bg-white/[0.02] border border-white/5 p-4 mb-4 text-xs space-y-2">
+            <p className="text-slate-300 leading-relaxed">
+              For automated credit card / netbanking checkout, connect your Razorpay or Stripe payment link. For testing now, click the instant test button below.
+            </p>
           </div>
         )}
 
-        {/* Submit Button */}
+        {/* Submit Real UTR / Transaction Ref (Syncs to Google Sheets for Admin Verification) */}
+        <form onSubmit={handleSubmitProof} className="space-y-2.5 mb-3 pt-3 border-t border-white/10 text-xs">
+          <label className="block font-semibold text-slate-200">
+            Paid via UPI / NEFT? Enter UTR / Transaction Reference ID:
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={transactionRef}
+              onChange={(e) => setTransactionRef(e.target.value)}
+              placeholder="e.g. UTR 632189402198"
+              className="flex-1 rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white font-mono placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!transactionRef.trim()}
+              className="rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-500 disabled:opacity-40 transition"
+            >
+              Submit Proof
+            </button>
+          </div>
+        </form>
+
+        {/* Instant Demo Clearance Button */}
         <button
           disabled={isProcessing}
-          onClick={handleExecutePayment}
-          className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-3 text-xs font-bold text-white shadow-xl shadow-emerald-600/30 hover:brightness-110 disabled:opacity-50 transition"
+          onClick={handleSimulateInstant}
+          className="w-full flex items-center justify-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 py-2.5 text-xs font-semibold text-slate-300 hover:text-white disabled:opacity-50 transition"
         >
-          {isProcessing ? (
-            <span>Authorizing Payment Transaction...</span>
-          ) : (
-            <>
-              <ShieldCheck className="h-4 w-4" />
-              <span>Simulate Instant Payment (₹{modalPayload.totalAmount.toLocaleString()})</span>
-            </>
-          )}
+          <ShieldCheck className="h-4 w-4 text-emerald-400" />
+          <span>
+            {isProcessing
+              ? 'Processing...'
+              : `Mark Paid Immediately (Demo Test: ₹${modalPayload.totalAmount.toLocaleString()})`}
+          </span>
         </button>
       </div>
     </div>
   );
 };
-

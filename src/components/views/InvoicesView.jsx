@@ -1,14 +1,9 @@
 import React from 'react';
 import {
-  ReceiptText,
   CreditCard,
   Printer,
   CheckCircle2,
-  Clock,
   ShieldCheck,
-  Building2,
-  QrCode,
-  Sparkles,
 } from 'lucide-react';
 import { usePortal } from '../../context/PortalContext';
 
@@ -19,11 +14,17 @@ export const InvoicesView = () => {
     setActiveActionModal,
     setModalPayload,
     currentPersona,
+    verifyAndMarkInvoicePaid,
+    ROLES,
   } = usePortal();
 
   const projectInvoices = invoices.filter(
     (i) => i.projectId === currentProject.id
   );
+
+  const isAdminOrPM =
+    currentPersona.role === ROLES.ADMIN ||
+    currentPersona.role === ROLES.PROJECT_MANAGER;
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-300">
@@ -35,7 +36,7 @@ export const InvoicesView = () => {
               Section 9: Invoices & Payments
             </span>
             <span className="text-xs text-slate-400">
-              GST Tax Invoices & Instant UPI/Card Clearance
+              GST Tax Invoices & UPI / Bank Clearance
             </span>
           </div>
           <h1 className="text-2xl font-extrabold text-white tracking-tight mt-1">
@@ -64,6 +65,8 @@ export const InvoicesView = () => {
                   className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border ${
                     inv.status === 'Paid'
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                      : inv.status === 'Verification Pending'
+                      ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
                       : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                   }`}
                 >
@@ -80,10 +83,18 @@ export const InvoicesView = () => {
                 <p>
                   Subtotal: <span className="font-mono text-slate-200">₹{inv.amount.toLocaleString()}</span> + GST (18%): <span className="font-mono text-slate-200">₹{inv.gstAmount.toLocaleString()}</span>
                 </p>
+                {inv.transactionRef && inv.status === 'Verification Pending' && (
+                  <p className="text-blue-300 text-[11px] font-mono">
+                    Submitted UTR / Ref: {inv.transactionRef} ({inv.paymentMethod}) — awaiting confirmation
+                  </p>
+                )}
                 {inv.paidAt && (
                   <p className="text-emerald-400 text-[11px] flex items-center gap-1 font-semibold">
                     <CheckCircle2 className="h-3 w-3" />
-                    <span>Settled on {inv.paidAt} via {inv.paymentMethod}</span>
+                    <span>
+                      Settled on {inv.paidAt} via {inv.paymentMethod}
+                      {inv.transactionRef ? ` (${inv.transactionRef})` : ''}
+                    </span>
                   </p>
                 )}
               </div>
@@ -98,7 +109,7 @@ export const InvoicesView = () => {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
                   onClick={() => {
                     setModalPayload(inv);
@@ -119,7 +130,17 @@ export const InvoicesView = () => {
                     className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-600/30 hover:brightness-110 transition"
                   >
                     <CreditCard className="h-3.5 w-3.5" />
-                    <span>Instant Pay</span>
+                    <span>{inv.status === 'Verification Pending' ? 'Update UTR' : 'Pay Now'}</span>
+                  </button>
+                )}
+
+                {isAdminOrPM && inv.status !== 'Paid' && (
+                  <button
+                    onClick={() => verifyAndMarkInvoicePaid(inv.id)}
+                    className="flex items-center gap-1.5 rounded-xl bg-purple-600/20 border border-purple-500/30 px-3 py-2 text-xs font-bold text-purple-200 hover:bg-purple-600/40 transition"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>Verify Paid</span>
                   </button>
                 )}
               </div>
@@ -130,4 +151,3 @@ export const InvoicesView = () => {
     </div>
   );
 };
-

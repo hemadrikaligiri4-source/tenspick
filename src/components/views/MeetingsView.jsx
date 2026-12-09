@@ -58,11 +58,10 @@ export const MeetingsView = () => {
             <div className="space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border ${
-                    meet.status === 'Upcoming'
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border ${meet.status === 'Upcoming'
                       ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
                       : 'bg-slate-800 text-slate-400 border-white/5'
-                  }`}
+                    }`}
                 >
                   {meet.status}
                 </span>
@@ -86,17 +85,32 @@ export const MeetingsView = () => {
             </div>
 
             {/* CTA */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {meet.status === 'Upcoming' ? (
-                <a
-                  href={meet.meetUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-purple-500 shadow-lg shadow-purple-600/30 transition"
-                >
-                  <Video className="h-3.5 w-3.5" />
-                  <span>Join Google Meet</span>
-                </a>
+                <>
+                  <a
+                    href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
+                      meet.title
+                    )}&dates=${(meet.date || '2026-12-01').replace(/-/g, '')}T100000Z/${(
+                      meet.date || '2026-12-01'
+                    ).replace(/-/g, '')}T104500Z&details=${encodeURIComponent(meet.notes || '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:text-white transition"
+                  >
+                    <Calendar className="h-3.5 w-3.5 text-purple-300" />
+                    <span>Add to Google Calendar</span>
+                  </a>
+                  <a
+                    href={meet.meetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-purple-500 shadow-lg shadow-purple-600/30 transition"
+                  >
+                    <Video className="h-3.5 w-3.5" />
+                    <span>Join Google Meet</span>
+                  </a>
+                </>
               ) : (
                 <a
                   href={meet.recordingUrl || meet.meetUrl}

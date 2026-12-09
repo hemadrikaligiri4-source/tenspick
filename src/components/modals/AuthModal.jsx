@@ -4,45 +4,61 @@ import {
   Lock,
   Mail,
   ArrowRight,
-  Phone,
   MessageCircle,
-  ShieldCheck,
   X,
-  ExternalLink,
+  AlertCircle,
 } from 'lucide-react';
 import { usePortal } from '../../context/PortalContext';
 
 export const AuthModal = () => {
-  const { authModalOpen, setAuthModalOpen, addToast, setOnboardingOpen } = usePortal();
+  const {
+    authModalOpen,
+    setAuthModalOpen,
+    addToast,
+    authenticateUser,
+    authenticateWithOtp,
+    users,
+  } = usePortal();
+
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'otp' | 'forgot'
   const [email, setEmail] = useState('sarah.jenkins@acmecorp.io');
-  const [password, setPassword] = useState('••••••••••••');
+  const [password, setPassword] = useState('tenspick123');
   const [otpCode, setOtpCode] = useState('');
+  const [authError, setAuthError] = useState('');
 
   if (!authModalOpen) return null;
 
   const handleLogin = (e) => {
     e.preventDefault();
-    setAuthModalOpen(false);
-    addToast('Authenticated', 'Welcome to your Tenspick Client Space.', 'success');
+    setAuthError('');
+    const res = authenticateUser(email, password);
+    if (!res.ok) {
+      setAuthError(res.error);
+    }
   };
 
   const handleOtpLogin = (e) => {
     e.preventDefault();
-    setAuthModalOpen(false);
-    addToast('OTP Verified', 'Welcome to your Tenspick Client Space.', 'success');
+    setAuthError('');
+    const res = authenticateWithOtp(email, otpCode);
+    if (!res.ok) {
+      setAuthError(res.error);
+    }
   };
 
   const handleForgotPassword = (e) => {
     e.preventDefault();
-    addToast('Password Reset Dispatched', 'Check your inbox for a secure one-click login link.', 'info');
+    addToast(
+      'Password Help',
+      'Contact your Tenspick Project Manager or use demo password "tenspick123" for seeded accounts.',
+      'info'
+    );
     setAuthMode('login');
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
       <div className="relative w-full max-w-md rounded-3xl border border-white/15 bg-[#0f121e] p-6 sm:p-8 shadow-2xl overflow-hidden">
-        {/* Glow */}
         <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-purple-600/20 blur-3xl pointer-events-none" />
 
         <button
@@ -66,6 +82,13 @@ export const AuthModal = () => {
           </p>
         </div>
 
+        {authError && (
+          <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-950/40 p-2.5 text-xs text-rose-200 flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
+            <span>{authError}</span>
+          </div>
+        )}
+
         {/* Mode 1: Standard Password Login */}
         {authMode === 'login' && (
           <form onSubmit={handleLogin} className="space-y-4 text-xs">
@@ -80,6 +103,21 @@ export const AuthModal = () => {
                   className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2.5 text-white pl-8 focus:border-purple-500 focus:outline-none"
                 />
                 <Mail className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-3" />
+              </div>
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                {users.slice(0, 4).map((u) => (
+                  <button
+                    type="button"
+                    key={u.id}
+                    onClick={() => {
+                      setEmail(u.email);
+                      setAuthError('');
+                    }}
+                    className="rounded bg-white/5 hover:bg-purple-600/30 px-2 py-0.5 text-[10px] text-slate-400 hover:text-purple-200 transition"
+                  >
+                    {u.name.split(' ')[0]} ({u.role})
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -104,6 +142,9 @@ export const AuthModal = () => {
                 />
                 <Lock className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-3" />
               </div>
+              <p className="text-[10px] text-slate-500 mt-1">
+                Default demo password: <code className="text-purple-300">tenspick123</code> (verified against Google Sheets users tab)
+              </p>
             </div>
 
             <button
@@ -114,11 +155,13 @@ export const AuthModal = () => {
               <ArrowRight className="h-4 w-4" />
             </button>
 
-            {/* Quick Demo Login Option */}
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setAuthMode('otp')}
+                onClick={() => {
+                  setAuthError('');
+                  setAuthMode('otp');
+                }}
                 className="w-full rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 py-2 text-slate-300 font-medium transition"
               >
                 Sign in with One-Time OTP
@@ -132,12 +175,12 @@ export const AuthModal = () => {
           <form onSubmit={handleOtpLogin} className="space-y-4 text-xs">
             <div>
               <label className="block text-slate-300 font-semibold mb-1">
-                Enter 6-digit verification code sent to {email}:
+                Enter 6-digit verification code for {email}:
               </label>
               <input
                 type="text"
                 autoFocus
-                placeholder="492-810"
+                placeholder="492810"
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
                 className="w-full text-center text-lg font-mono tracking-widest rounded-xl bg-slate-950 border border-white/10 px-3 py-2.5 text-white focus:border-purple-500 focus:outline-none"
@@ -181,7 +224,7 @@ export const AuthModal = () => {
               type="submit"
               className="w-full rounded-xl bg-purple-600 py-2.5 font-bold text-white hover:bg-purple-500 transition"
             >
-              Send Reset Link
+              Request Reset Help
             </button>
 
             <button
@@ -194,7 +237,7 @@ export const AuthModal = () => {
           </form>
         )}
 
-        {/* Section 4 Footer: Contact Line and WhatsApp for login problems */}
+        {/* Section 4 Footer */}
         <div className="mt-6 pt-4 border-t border-white/10 text-center text-[11px] text-slate-400 space-y-1.5">
           <p>Experiencing login problems?</p>
           <div className="flex items-center justify-center gap-3">
@@ -220,4 +263,3 @@ export const AuthModal = () => {
     </div>
   );
 };
-

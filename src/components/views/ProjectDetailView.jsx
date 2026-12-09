@@ -23,9 +23,9 @@ export const ProjectDetailView = ({ onBack }) => {
     currentPersona,
     deliverables,
     setActiveTab,
-    setPreviewDeliverable,
     setActiveActionModal,
-    setModalPayload,
+    toggleHandoverItem,
+    fulfillClientNeed,
     ROLES,
   } = usePortal();
 
@@ -334,15 +334,18 @@ export const ProjectDetailView = ({ onBack }) => {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                  <button
+                    type="button"
+                    onClick={() => fulfillClientNeed(currentProject.id, need.id)}
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase transition ${
                       need.status === 'Received'
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30'
                     }`}
+                    title="Click to toggle Received / Pending"
                   >
                     {need.status}
-                  </span>
+                  </button>
 
                   {need.status === 'Pending' && (
                     <button
@@ -377,9 +380,11 @@ export const ProjectDetailView = ({ onBack }) => {
 
           <div className="space-y-3">
             {currentProject.handoverChecklist.map((item) => (
-              <div
+              <button
+                type="button"
                 key={item.id}
-                className="flex items-center justify-between rounded-2xl border border-white/5 bg-slate-950/60 p-4 text-xs"
+                onClick={() => toggleHandoverItem(currentProject.id, item.id)}
+                className="w-full text-left flex items-center justify-between rounded-2xl border border-white/5 bg-slate-950/60 hover:border-purple-500/30 p-4 text-xs transition"
               >
                 <div className="flex items-center gap-3">
                   <div
@@ -404,7 +409,7 @@ export const ProjectDetailView = ({ onBack }) => {
                 >
                   {item.checked ? 'Completed' : 'Pending'}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
 

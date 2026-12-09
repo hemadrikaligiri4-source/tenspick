@@ -24,9 +24,13 @@ export const Navbar = ({ onToggleSidebar }) => {
     projects,
     selectedProjectId,
     setSelectedProjectId,
-    currentProject,
     setOnboardingOpen,
     setActiveTab,
+    setAdminSubTab,
+    setAuthModalOpen,
+    signOut,
+    sheetsSyncStatus,
+    lastSyncedAt,
     invoices,
     deliverables,
     tickets,
@@ -99,8 +103,51 @@ export const Navbar = ({ onToggleSidebar }) => {
           </div>
         </div>
 
-        {/* Right Actions: Persona Switcher, Contact, Notifications, Profile */}
+        {/* Right Actions: Sync Status, Persona Switcher, Contact, Notifications, Profile */}
         <div className="flex items-center gap-2 sm:gap-3">
+          {/* Google Sheets Live Sync Status Pill */}
+          <button
+            onClick={() => {
+              setAdminSubTab('sheets');
+              setActiveTab('admin');
+            }}
+            className={`flex items-center gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold transition ${
+              sheetsSyncStatus === 'synced'
+                ? 'bg-emerald-950/50 border-emerald-500/30 text-emerald-300 hover:bg-emerald-900/60'
+                : sheetsSyncStatus === 'syncing' || sheetsSyncStatus === 'connecting'
+                ? 'bg-purple-950/50 border-purple-500/30 text-purple-300'
+                : sheetsSyncStatus === 'error'
+                ? 'bg-rose-950/50 border-rose-500/30 text-rose-300 hover:bg-rose-900/60'
+                : 'bg-slate-900/70 border-white/10 text-slate-300 hover:border-purple-500/40 hover:text-white'
+            }`}
+            title={
+              sheetsSyncStatus === 'synced'
+                ? `Synced with Google Sheets (${lastSyncedAt || 'Live'})`
+                : 'Click to configure Google Sheets Live Sync'
+            }
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                sheetsSyncStatus === 'synced'
+                  ? 'bg-emerald-400 animate-pulse'
+                  : sheetsSyncStatus === 'syncing' || sheetsSyncStatus === 'connecting'
+                  ? 'bg-purple-400 animate-ping'
+                  : sheetsSyncStatus === 'error'
+                  ? 'bg-rose-400'
+                  : 'bg-amber-400'
+              }`}
+            />
+            <span>
+              {sheetsSyncStatus === 'synced'
+                ? 'Sheets Live'
+                : sheetsSyncStatus === 'syncing' || sheetsSyncStatus === 'connecting'
+                ? 'Syncing...'
+                : sheetsSyncStatus === 'error'
+                ? 'Sync Error'
+                : 'Connect Sheets'}
+            </span>
+          </button>
+
           {/* Persona / Role Switcher - Critical for previewing any user perspective */}
           <div className="relative">
             <button
@@ -338,15 +385,26 @@ export const Navbar = ({ onToggleSidebar }) => {
                     <Shield className="h-3.5 w-3.5 text-slate-400" />
                     <span>Terms, Privacy & Policies</span>
                   </button>
-                  <div className="border-t border-white/10 pt-1">
+                  <div className="border-t border-white/10 pt-1 space-y-1">
                     <button
                       onClick={() => {
-                        window.location.reload();
+                        setAuthModalOpen(true);
+                        setProfileDropdownOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-purple-300 hover:bg-purple-500/10"
+                    >
+                      <User className="h-3.5 w-3.5" />
+                      <span>Sign In / Switch Account</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        signOut();
+                        setProfileDropdownOpen(false);
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10"
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      <span>Reset Demo Session</span>
+                      <span>Sign Out</span>
                     </button>
                   </div>
                 </div>

@@ -1,23 +1,22 @@
 import React, { useState } from 'react';
 import {
-  Files,
   UploadCloud,
   Download,
   FileText,
-  ShieldCheck,
-  CheckCircle2,
   Lock,
-  ExternalLink,
-  Plus,
+  FileUp,
 } from 'lucide-react';
 import { usePortal } from '../../context/PortalContext';
 
 export const FilesView = () => {
-  const { files, uploadFile, currentProject, currentPersona } = usePortal();
+  const { files, uploadFile, currentProject, sheetsUrl, addToast } = usePortal();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [showUploadForm, setShowUploadForm] = useState(false);
   const [fileName, setFileName] = useState('');
   const [fileCategory, setFileCategory] = useState('Client Assets');
+  const [selectedFileObj, setSelectedFileObj] = useState(null);
+  const [externalUrl, setExternalUrl] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
 
   const categories = [
     'All',
@@ -35,17 +34,27 @@ export const FilesView = () => {
     return f.category === selectedCategory;
   });
 
-  const handleUpload = (e) => {
+  const handleUpload = async (e) => {
     e.preventDefault();
-    if (!fileName.trim()) return;
-
-    uploadFile({
-      projectId: currentProject.id,
-      name: fileName,
-      category: fileCategory,
-    });
-    setFileName('');
-    setShowUploadForm(false);
+    if (!selectedFileObj && !fileName.trim()) return;
+    setIsUploading(true);
+    try {
+      await uploadFile({
+        projectId: currentProject.id,
+        name: fileName.trim() || selectedFileObj?.name,
+        category: fileCategory,
+        fileObj: selectedFileObj,
+        externalUrl: externalUrl.trim(),
+      });
+      setFileName('');
+      setSelectedFileObj(null);
+      setExternalUrl('');
+      setShowUploadForm(false);
+    } catch (err) {
+      addToast('File Upload Error', err.message, 'warning');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (
@@ -58,14 +67,14 @@ export const FilesView = () => {
               Section 9: Files & Documents Vault
             </span>
             <span className="text-xs text-slate-400">
-              AES-256 Encrypted Cloud Repository
+              {sheetsUrl ? 'Google Drive + Google Sheets Vault' : 'AES-256 Encrypted Cloud Repository'}
             </span>
           </div>
           <h1 className="text-2xl font-extrabold text-white tracking-tight mt-1">
             Documents, Proposals & Client Assets
           </h1>
           <p className="text-xs text-slate-300">
-            Proposals, signed agreements, meeting notes, and uploaded brand assets with expiring download links.
+            Proposals, signed agreements, meeting notes, and uploaded brand assets stored in Google Drive & Sheets.
           </p>
         </div>
 
@@ -78,25 +87,52 @@ export const FilesView = () => {
         </button>
       </div>
 
-      {/* Upload Dropdown Form */}
+      {/* Upload Form */}
       {showUploadForm && (
         <form
           onSubmit={handleUpload}
           className="rounded-3xl border border-purple-500/30 bg-purple-950/20 p-5 shadow-xl text-xs space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-bold text-white">Upload New Asset into Project Vault</h3>
+            <h3 className="font-bold text-white">
+              {sheetsUrl
+                ? 'Upload Real File to Google Drive & Log in Google Sheets'
+                : 'Upload Asset into Project Vault'}
+            </h3>
             <span className="text-[11px] text-purple-300 font-mono">
-              Max file size 500 MB (Videos supported)
+              {sheetsUrl ? 'Direct Drive Upload (up to 20 MB)' : 'Local Session Storage'}
             </span>
           </div>
 
+          <label className="flex items-center gap-3 cursor-pointer rounded-2xl border border-dashed border-purple-500/40 bg-slate-950/60 px-4 py-3 text-slate-300 hover:border-purple-400 transition">
+            <FileUp className="h-5 w-5 text-purple-400 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-white truncate">
+                {selectedFileObj ? selectedFileObj.name : 'Click to pick a file (PDF, PNG, ZIP, DOCX...)'}
+              </p>
+              <p className="text-[11px] text-slate-400">
+                {selectedFileObj
+                  ? `Ready to upload (${(selectedFileObj.size / 1024).toFixed(1)} KB)`
+                  : 'Or leave blank and paste a Google Drive / Dropbox link below'}
+              </p>
+            </div>
+            <input
+              type="file"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0] || null;
+                setSelectedFileObj(f);
+                if (f) setFileName(f.name);
+              }}
+            />
+          </label>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 mb-1">Document / Asset Name:</label>
+              <label className="block text-slate-300 mb-1">Display Name:</label>
               <input
                 type="text"
-                required
+                required={!selectedFileObj}
                 value={fileName}
                 onChange={(e) => setFileName(e.target.value)}
                 placeholder="e.g., Acme_Product_Catalog_HiRes.zip"
@@ -117,6 +153,19 @@ export const FilesView = () => {
             </div>
           </div>
 
+          {!selectedFileObj && (
+            <div>
+              <label className="block text-slate-300 mb-1">External File Link (Optional):</label>
+              <input
+                type="url"
+                value={externalUrl}
+                onChange={(e) => setExternalUrl(e.target.value)}
+                placeholder="https://drive.google.com/file/d/..."
+                className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2 text-white font-mono focus:border-purple-500 focus:outline-none"
+              />
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -127,9 +176,10 @@ export const FilesView = () => {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-purple-600 px-5 py-2 font-bold text-white hover:bg-purple-500"
+              disabled={isUploading}
+              className="rounded-xl bg-purple-600 px-5 py-2 font-bold text-white hover:bg-purple-500 disabled:opacity-50"
             >
-              Confirm Upload
+              {isUploading ? 'Uploading to Google Drive...' : 'Confirm Upload'}
             </button>
           </div>
         </form>
@@ -179,13 +229,14 @@ export const FilesView = () => {
             <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs">
               <span className="flex items-center gap-1 text-[11px] text-slate-500">
                 <Lock className="h-3 w-3 text-emerald-400" />
-                <span>Expiring Token Encryption</span>
+                <span>{file.driveFileId ? 'Google Drive Vault' : 'Secure Link'}</span>
               </span>
 
               <a
                 href={file.secureDownloadUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                download={file.name}
                 className="flex items-center gap-1.5 rounded-xl bg-white/5 hover:bg-purple-600 hover:text-white px-3 py-1.5 text-slate-300 font-semibold transition"
               >
                 <Download className="h-3.5 w-3.5" />
@@ -198,4 +249,3 @@ export const FilesView = () => {
     </div>
   );
 };
-

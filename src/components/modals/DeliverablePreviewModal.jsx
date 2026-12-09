@@ -71,7 +71,7 @@ export const DeliverablePreviewModal = () => {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
       <div className="relative flex flex-col h-[94vh] max-h-[900px] w-full max-w-6xl rounded-3xl border border-white/15 bg-[#0e111d] shadow-2xl overflow-hidden">
         {/* Top Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5 bg-slate-900/60">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 px-4 sm:px-5 py-3.5 bg-slate-900/60">
           <div className="flex items-center gap-3 min-w-0">
             <span
               className={`rounded-lg px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${
@@ -94,7 +94,7 @@ export const DeliverablePreviewModal = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Quick Action Buttons */}
             {previewDeliverable.status !== 'Approved' && (
               <>
@@ -143,13 +143,13 @@ export const DeliverablePreviewModal = () => {
           <div className="flex-1 flex flex-col bg-[#07090f] p-4 overflow-y-auto">
             {/* Canvas Control Toolbar */}
             <div className="flex items-center justify-between mb-3 bg-slate-900/70 border border-white/10 rounded-xl px-3 py-2 text-xs">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-slate-400 font-medium">Interactive Preview Canvas</span>
                 <span className="text-[10px] text-purple-300 bg-purple-950 px-1.5 py-0.5 rounded border border-purple-500/30">
                   {previewDeliverable.fileType}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setPinMode(!pinMode)}
                   className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
@@ -379,7 +379,7 @@ export const DeliverablePreviewModal = () => {
                         className="rounded-xl border border-white/5 bg-white/[0.03] p-3 text-xs space-y-1.5"
                       >
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <img
                               src={comment.avatar}
                               alt={comment.author}

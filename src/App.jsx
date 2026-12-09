@@ -35,7 +35,7 @@ import { PortalFeedbackModal } from './components/modals/PortalFeedbackModal';
 import { UploadDeliverableModal } from './components/modals/UploadDeliverableModal';
 
 const PortalApp = () => {
-  const { activeTab } = usePortal();
+  const { activeTab, isAuthenticated, setAuthModalOpen } = usePortal();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Render view corresponding to activeTab (matching 12 sections in PDF sitemap)
@@ -81,8 +81,25 @@ const PortalApp = () => {
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
         {/* Content Pane */}
-        <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 min-h-[calc(100vh-4rem)]">
-          {renderActiveView()}
+        <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 min-h-[calc(100vh-4rem)] overflow-x-hidden">
+          {isAuthenticated ? (
+            renderActiveView()
+          ) : (
+            <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-4">
+              <div className="rounded-3xl border border-purple-500/30 bg-slate-900/70 p-8 max-w-md shadow-2xl space-y-4">
+                <h2 className="text-xl font-extrabold text-white">Tenspick Client Space Locked</h2>
+                <p className="text-xs text-slate-300">
+                  You have signed out. Sign in with your workspace email and password to access your projects, deliverables, and files.
+                </p>
+                <button
+                  onClick={() => setAuthModalOpen(true)}
+                  className="rounded-xl bg-gradient-to-r from-[#6C4CC4] to-[#825de0] px-6 py-2.5 text-xs font-bold text-white shadow-lg shadow-purple-600/30 hover:brightness-110 transition"
+                >
+                  Open Sign In
+                </button>
+              </div>
+            </div>
+          )}
         </main>
       </div>
 

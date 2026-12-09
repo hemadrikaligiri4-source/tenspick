@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import {
   ROLES,
@@ -18,133 +18,215 @@ import {
   INITIAL_ADMIN_METRICS,
   INITIAL_TESTIMONIALS,
 } from '../data/initialData';
+import {
+  pullAllFromSheets,
+  seedAllToSheets,
+  upsertRowToSheets,
+  validateAppsScriptUrl,
+  uploadFileToDrive,
+  createCalendarEventInSheets,
+  formatFileSize,
+} from '../services/googleSheetsApi';
 
 const PortalContext = createContext(null);
 
+const STORAGE_KEYS = {
+  currentUserId: 'tenspick_current_user_id',
+  onboarding: 'tenspick_onboarding_done',
+  sheetsUrl: 'tenspick_sheets_url',
+  users: 'tenspick_users',
+  projects: 'tenspick_projects',
+  deliverables: 'tenspick_deliverables',
+  feedbackItems: 'tenspick_feedback',
+  milestoneCheckins: 'tenspick_checkins',
+  finalFeedbacks: 'tenspick_final_feedbacks',
+  messages: 'tenspick_messages',
+  files: 'tenspick_files',
+  invoices: 'tenspick_invoices',
+  tickets: 'tenspick_tickets',
+  meetings: 'tenspick_meetings',
+  testimonials: 'tenspick_testimonials',
+  portalFeedbacks: 'tenspick_portal_feedbacks',
+};
+
+const INITIAL_USERS = PERSONAS.map((p) => ({
+  ...p,
+  password: p.password || 'tenspick123',
+  billingAddress: p.billingAddress || '100 Innovation Parkway, Suite 400, Austin, TX 78701',
+  notifyOnUpload: p.notifyOnUpload !== undefined ? p.notifyOnUpload : true,
+  notifyOnWhatsApp: p.notifyOnWhatsApp !== undefined ? p.notifyOnWhatsApp : true,
+  notifyWeeklyDigest: p.notifyWeeklyDigest !== undefined ? p.notifyWeeklyDigest : true,
+}));
+
+function readStored(key, fallback) {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export const PortalProvider = ({ children }) => {
-  // Active Persona / Role
-  const [currentPersona, setCurrentPersona] = useState(() => {
-    const saved = localStorage.getItem('tenspick_persona');
-    return saved ? JSON.parse(saved) : PERSONAS[0]; // Default Sarah Jenkins (Client)
+  // Users Store (synced with Google Sheets 'users' tab)
+  const [users, setUsers] = useState(() => readStored(STORAGE_KEYS.users, INITIAL_USERS));
+  const [currentUserId, setCurrentUserId] = useState(() => {
+    const legacyPersona = readStored('tenspick_persona', null);
+    return localStorage.getItem(STORAGE_KEYS.currentUserId) || legacyPersona?.id || INITIAL_USERS[0].id;
   });
+
+  const currentPersona = users.find((u) => u.id === currentUserId) || users[0] || INITIAL_USERS[0];
 
   // Current selected project
   const [selectedProjectId, setSelectedProjectId] = useState('TP-2026-014');
 
-  // Active Navigation Tab
+  // Active Navigation Tab & Admin Subtab
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [adminSubTab, setAdminSubTab] = useState('analytics');
 
   // Authentication State
   const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(() => {
-    return localStorage.getItem('tenspick_onboarding_done') === 'true';
+    return localStorage.getItem(STORAGE_KEYS.onboarding) === 'true';
   });
+
+  // Google Sheets Real-Time Sync State
+  const [sheetsUrl, setSheetsUrl] = useState(() => {
+    return (
+      localStorage.getItem(STORAGE_KEYS.sheetsUrl) ||
+      import.meta.env.VITE_GOOGLE_SHEETS_URL ||
+      ''
+    );
+  });
+  const [sheetsSyncStatus, setSheetsSyncStatus] = useState(() =>
+    localStorage.getItem(STORAGE_KEYS.sheetsUrl) || import.meta.env.VITE_GOOGLE_SHEETS_URL
+      ? 'connecting'
+      : 'local'
+  );
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const [sheetsError, setSheetsError] = useState(null);
+  const inFlightWritesRef = useRef(0);
 
   // Data Stores
-  const [projects, setProjects] = useState(() => {
-    const saved = localStorage.getItem('tenspick_projects');
-    return saved ? JSON.parse(saved) : INITIAL_PROJECTS;
-  });
-
-  const [deliverables, setDeliverables] = useState(() => {
-    const saved = localStorage.getItem('tenspick_deliverables');
-    return saved ? JSON.parse(saved) : INITIAL_DELIVERABLES;
-  });
-
-  const [feedbackItems, setFeedbackItems] = useState(() => {
-    const saved = localStorage.getItem('tenspick_feedback');
-    return saved ? JSON.parse(saved) : INITIAL_FEEDBACK_ITEMS;
-  });
-
-  const [milestoneCheckins, setMilestoneCheckins] = useState(() => {
-    const saved = localStorage.getItem('tenspick_checkins');
-    return saved ? JSON.parse(saved) : INITIAL_MILESTONE_CHECKINS;
-  });
-
-  const [finalFeedbacks, setFinalFeedbacks] = useState(() => {
-    const saved = localStorage.getItem('tenspick_final_feedbacks');
-    return saved ? JSON.parse(saved) : INITIAL_FINAL_FEEDBACK;
-  });
-
-  const [messages, setMessages] = useState(() => {
-    const saved = localStorage.getItem('tenspick_messages');
-    return saved ? JSON.parse(saved) : INITIAL_MESSAGES;
-  });
-
-  const [files, setFiles] = useState(() => {
-    const saved = localStorage.getItem('tenspick_files');
-    return saved ? JSON.parse(saved) : INITIAL_FILES;
-  });
-
-  const [invoices, setInvoices] = useState(() => {
-    const saved = localStorage.getItem('tenspick_invoices');
-    return saved ? JSON.parse(saved) : INITIAL_INVOICES;
-  });
-
-  const [tickets, setTickets] = useState(() => {
-    const saved = localStorage.getItem('tenspick_tickets');
-    return saved ? JSON.parse(saved) : INITIAL_TICKETS;
-  });
-
-  const [meetings, setMeetings] = useState(() => {
-    const saved = localStorage.getItem('tenspick_meetings');
-    return saved ? JSON.parse(saved) : INITIAL_MEETINGS;
-  });
-
-  const [testimonials, setTestimonials] = useState(() => {
-    const saved = localStorage.getItem('tenspick_testimonials');
-    return saved ? JSON.parse(saved) : INITIAL_TESTIMONIALS;
-  });
-
-  const [adminMetrics, setAdminMetrics] = useState(INITIAL_ADMIN_METRICS);
+  const [projects, setProjects] = useState(() =>
+    readStored(STORAGE_KEYS.projects, INITIAL_PROJECTS)
+  );
+  const [deliverables, setDeliverables] = useState(() =>
+    readStored(STORAGE_KEYS.deliverables, INITIAL_DELIVERABLES)
+  );
+  const [feedbackItems, setFeedbackItems] = useState(() =>
+    readStored(STORAGE_KEYS.feedbackItems, INITIAL_FEEDBACK_ITEMS)
+  );
+  const [milestoneCheckins, setMilestoneCheckins] = useState(() =>
+    readStored(STORAGE_KEYS.milestoneCheckins, INITIAL_MILESTONE_CHECKINS)
+  );
+  const [finalFeedbacks, setFinalFeedbacks] = useState(() =>
+    readStored(STORAGE_KEYS.finalFeedbacks, INITIAL_FINAL_FEEDBACK)
+  );
+  const [messages, setMessages] = useState(() =>
+    readStored(STORAGE_KEYS.messages, INITIAL_MESSAGES)
+  );
+  const [files, setFiles] = useState(() =>
+    readStored(STORAGE_KEYS.files, INITIAL_FILES)
+  );
+  const [invoices, setInvoices] = useState(() =>
+    readStored(STORAGE_KEYS.invoices, INITIAL_INVOICES)
+  );
+  const [tickets, setTickets] = useState(() =>
+    readStored(STORAGE_KEYS.tickets, INITIAL_TICKETS)
+  );
+  const [meetings, setMeetings] = useState(() =>
+    readStored(STORAGE_KEYS.meetings, INITIAL_MEETINGS)
+  );
+  const [testimonials, setTestimonials] = useState(() =>
+    readStored(STORAGE_KEYS.testimonials, INITIAL_TESTIMONIALS)
+  );
+  const [portalFeedbacks, setPortalFeedbacks] = useState(() =>
+    readStored(STORAGE_KEYS.portalFeedbacks, [])
+  );
 
   // Notification Toasts
   const [toasts, setToasts] = useState([]);
 
   // Active Modals & Selected items for preview/action
-  const [previewDeliverable, setPreviewDeliverable] = useState(null);
-  const [activeActionModal, setActiveActionModal] = useState(null); // 'change_request' | 'approve' | 'checkin' | 'final_feedback' | 'payment' | 'invoice_print' | 'ticket' | 'meeting' | 'upload_deliverable' | 'portal_feedback'
+  const [previewDeliverableId, setPreviewDeliverableId] = useState(null);
+  const [activeActionModal, setActiveActionModal] = useState(null);
   const [modalPayload, setModalPayload] = useState(null);
 
-  // Synchronize localStorage
+  const previewDeliverable =
+    deliverables.find((d) => d.id === previewDeliverableId) || null;
+
+  const setPreviewDeliverable = (delOrNull) => {
+    setPreviewDeliverableId(delOrNull ? delOrNull.id : null);
+  };
+
+  // Synchronize all stores to localStorage
   useEffect(() => {
-    localStorage.setItem('tenspick_persona', JSON.stringify(currentPersona));
-  }, [currentPersona]);
+    localStorage.setItem(STORAGE_KEYS.currentUserId, currentUserId);
+  }, [currentUserId]);
 
   useEffect(() => {
-    localStorage.setItem('tenspick_projects', JSON.stringify(projects));
+    localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users));
+  }, [users]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.projects, JSON.stringify(projects));
   }, [projects]);
 
   useEffect(() => {
-    localStorage.setItem('tenspick_deliverables', JSON.stringify(deliverables));
+    localStorage.setItem(STORAGE_KEYS.deliverables, JSON.stringify(deliverables));
   }, [deliverables]);
 
   useEffect(() => {
-    localStorage.setItem('tenspick_feedback', JSON.stringify(feedbackItems));
+    localStorage.setItem(STORAGE_KEYS.feedbackItems, JSON.stringify(feedbackItems));
   }, [feedbackItems]);
 
   useEffect(() => {
-    localStorage.setItem('tenspick_invoices', JSON.stringify(invoices));
-  }, [invoices]);
+    localStorage.setItem(STORAGE_KEYS.milestoneCheckins, JSON.stringify(milestoneCheckins));
+  }, [milestoneCheckins]);
 
   useEffect(() => {
-    localStorage.setItem('tenspick_messages', JSON.stringify(messages));
+    localStorage.setItem(STORAGE_KEYS.finalFeedbacks, JSON.stringify(finalFeedbacks));
+  }, [finalFeedbacks]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.messages, JSON.stringify(messages));
   }, [messages]);
 
   useEffect(() => {
-    localStorage.setItem('tenspick_tickets', JSON.stringify(tickets));
+    localStorage.setItem(STORAGE_KEYS.files, JSON.stringify(files));
+  }, [files]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(invoices));
+  }, [invoices]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.tickets, JSON.stringify(tickets));
   }, [tickets]);
 
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.meetings, JSON.stringify(meetings));
+  }, [meetings]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.testimonials, JSON.stringify(testimonials));
+  }, [testimonials]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.portalFeedbacks, JSON.stringify(portalFeedbacks));
+  }, [portalFeedbacks]);
+
   // Toast Helper
-  const addToast = (title, message, type = 'info') => {
+  const addToast = useCallback((title, message, type = 'info') => {
     const id = Date.now().toString() + Math.random().toString().slice(2, 6);
     setToasts((prev) => [...prev, { id, title, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 5000);
-  };
+  }, []);
 
   const removeToast = (id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -164,23 +246,392 @@ export const PortalProvider = ({ children }) => {
     }
   };
 
+  // Apply pulled Google Sheets payload safely
+  const applyRemoteData = useCallback((remoteData) => {
+    if (!remoteData) return;
+    if (Array.isArray(remoteData.users) && remoteData.users.length > 0) {
+      setUsers(remoteData.users);
+    }
+    if (Array.isArray(remoteData.projects) && remoteData.projects.length > 0) {
+      setProjects(remoteData.projects);
+    }
+    if (Array.isArray(remoteData.deliverables) && remoteData.deliverables.length > 0) {
+      setDeliverables(remoteData.deliverables);
+    }
+    if (Array.isArray(remoteData.feedbackItems) && remoteData.feedbackItems.length > 0) {
+      setFeedbackItems(remoteData.feedbackItems);
+    }
+    if (Array.isArray(remoteData.milestoneCheckins) && remoteData.milestoneCheckins.length > 0) {
+      setMilestoneCheckins(remoteData.milestoneCheckins);
+    }
+    if (Array.isArray(remoteData.finalFeedbacks) && remoteData.finalFeedbacks.length > 0) {
+      setFinalFeedbacks(remoteData.finalFeedbacks);
+    }
+    if (Array.isArray(remoteData.messages) && remoteData.messages.length > 0) {
+      setMessages(remoteData.messages);
+    }
+    if (Array.isArray(remoteData.files) && remoteData.files.length > 0) {
+      setFiles(remoteData.files);
+    }
+    if (Array.isArray(remoteData.invoices) && remoteData.invoices.length > 0) {
+      setInvoices(remoteData.invoices);
+    }
+    if (Array.isArray(remoteData.tickets) && remoteData.tickets.length > 0) {
+      setTickets(remoteData.tickets);
+    }
+    if (Array.isArray(remoteData.meetings) && remoteData.meetings.length > 0) {
+      setMeetings(remoteData.meetings);
+    }
+    if (Array.isArray(remoteData.testimonials) && remoteData.testimonials.length > 0) {
+      setTestimonials(remoteData.testimonials);
+    }
+    if (Array.isArray(remoteData.portalFeedbacks) && remoteData.portalFeedbacks.length > 0) {
+      setPortalFeedbacks(remoteData.portalFeedbacks);
+    }
+  }, []);
+
+  const getAllSnapshot = useCallback(
+    () => ({
+      users,
+      projects,
+      deliverables,
+      feedbackItems,
+      milestoneCheckins,
+      finalFeedbacks,
+      messages,
+      files,
+      invoices,
+      tickets,
+      meetings,
+      testimonials,
+      portalFeedbacks,
+    }),
+    [
+      users,
+      projects,
+      deliverables,
+      feedbackItems,
+      milestoneCheckins,
+      finalFeedbacks,
+      messages,
+      files,
+      invoices,
+      tickets,
+      meetings,
+      testimonials,
+      portalFeedbacks,
+    ]
+  );
+
+  // Background write helper for Google Sheets
+  const syncRowToSheets = useCallback(
+    async (sheetName, rowObj, notifyOptions = {}) => {
+      if (!sheetsUrl || !rowObj) return;
+      inFlightWritesRef.current += 1;
+      setSheetsSyncStatus('syncing');
+      try {
+        await upsertRowToSheets(sheetsUrl, sheetName, rowObj, notifyOptions);
+        setSheetsSyncStatus('synced');
+        setLastSyncedAt(new Date().toLocaleTimeString());
+        setSheetsError(null);
+      } catch (err) {
+        setSheetsSyncStatus('error');
+        setSheetsError(err.message);
+        addToast('Google Sheets Sync Warning', err.message, 'warning');
+      } finally {
+        inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
+      }
+    },
+    [sheetsUrl, addToast]
+  );
+
+  // Pull latest state from Google Sheets
+  const pullFromSheets = useCallback(
+    async (targetUrl = sheetsUrl, { silent = true, seedIfEmpty = false } = {}) => {
+      if (!targetUrl) return;
+      if (inFlightWritesRef.current > 0) return;
+
+      if (!silent) setSheetsSyncStatus('syncing');
+      try {
+        const res = await pullAllFromSheets(targetUrl);
+        const snapshot = getAllSnapshot();
+
+        if (!res.hasAnyData && seedIfEmpty) {
+          await seedAllToSheets(targetUrl, snapshot, false);
+        } else {
+          if (seedIfEmpty) {
+            const missingTabs = {};
+            const coreKeys = [
+              'users',
+              'projects',
+              'deliverables',
+              'feedbackItems',
+              'milestoneCheckins',
+              'finalFeedbacks',
+              'messages',
+              'files',
+              'invoices',
+              'tickets',
+              'meetings',
+              'testimonials',
+            ];
+            coreKeys.forEach((key) => {
+              if (!Array.isArray(res.data?.[key]) || res.data[key].length === 0) {
+                if (Array.isArray(snapshot[key]) && snapshot[key].length > 0) {
+                  missingTabs[key] = snapshot[key];
+                }
+              }
+            });
+            if (Object.keys(missingTabs).length > 0) {
+              await seedAllToSheets(targetUrl, missingTabs, false);
+            }
+          }
+          applyRemoteData(res.data);
+        }
+        setSheetsSyncStatus('synced');
+        setLastSyncedAt(new Date().toLocaleTimeString());
+        setSheetsError(null);
+        return true;
+      } catch (err) {
+        setSheetsSyncStatus('error');
+        setSheetsError(err.message);
+        if (!silent) {
+          addToast('Google Sheets Connection Failed', err.message, 'warning');
+        }
+        return false;
+      }
+    },
+    [sheetsUrl, applyRemoteData, getAllSnapshot, addToast]
+  );
+
+  // Connect a Google Apps Script Web App URL
+  const connectGoogleSheets = async (urlInput) => {
+    const validation = validateAppsScriptUrl(urlInput);
+    if (!validation.valid) {
+      setSheetsError(validation.error);
+      addToast('Invalid Apps Script URL', validation.error, 'warning');
+      return false;
+    }
+
+    setSheetsSyncStatus('connecting');
+    setSheetsError(null);
+    const cleanUrl = validation.url;
+
+    try {
+      const res = await pullAllFromSheets(cleanUrl);
+      const snapshot = getAllSnapshot();
+      if (!res.hasAnyData) {
+        await seedAllToSheets(cleanUrl, snapshot, false);
+        addToast(
+          'Google Sheet Initialized!',
+          'Created all 13 live tabs (Users, Projects, Deliverables, Files, Invoices, etc.) in your Google Sheet.',
+          'success'
+        );
+      } else {
+        const missingTabs = {};
+        Object.keys(snapshot).forEach((key) => {
+          if (
+            key !== 'portalFeedbacks' &&
+            (!Array.isArray(res.data?.[key]) || res.data[key].length === 0) &&
+            Array.isArray(snapshot[key]) &&
+            snapshot[key].length > 0
+          ) {
+            missingTabs[key] = snapshot[key];
+          }
+        });
+        if (Object.keys(missingTabs).length > 0) {
+          await seedAllToSheets(cleanUrl, missingTabs, false);
+        }
+        applyRemoteData(res.data);
+        addToast(
+          'Connected to Google Sheets!',
+          'Live data loaded from your Google Sheet. Auto-syncing every 5s.',
+          'success'
+        );
+      }
+
+      localStorage.setItem(STORAGE_KEYS.sheetsUrl, cleanUrl);
+      setSheetsUrl(cleanUrl);
+      setSheetsSyncStatus('synced');
+      setLastSyncedAt(new Date().toLocaleTimeString());
+      return true;
+    } catch (err) {
+      setSheetsSyncStatus('error');
+      setSheetsError(err.message);
+      addToast('Connection Failed', err.message, 'warning');
+      return false;
+    }
+  };
+
+  // Disconnect Google Sheets and return to local mode
+  const disconnectGoogleSheets = () => {
+    localStorage.removeItem(STORAGE_KEYS.sheetsUrl);
+    setSheetsUrl('');
+    setSheetsSyncStatus('local');
+    setSheetsError(null);
+    setLastSyncedAt(null);
+    addToast('Disconnected', 'Switched back to local browser storage mode.', 'info');
+  };
+
+  // Force re-seed current data into Google Sheets
+  const seedGoogleSheets = async () => {
+    if (!sheetsUrl) return;
+    inFlightWritesRef.current += 1;
+    setSheetsSyncStatus('syncing');
+    try {
+      await seedAllToSheets(sheetsUrl, getAllSnapshot(), true);
+      setSheetsSyncStatus('synced');
+      setLastSyncedAt(new Date().toLocaleTimeString());
+      setSheetsError(null);
+      addToast('Google Sheet Populated', 'All 13 Sheet tabs refreshed with current portal data.', 'success');
+    } catch (err) {
+      setSheetsSyncStatus('error');
+      setSheetsError(err.message);
+      addToast('Seed Failed', err.message, 'warning');
+    } finally {
+      inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
+    }
+  };
+
+  // Initial sync & 5-second near-real-time polling when Google Sheets URL is active
+  useEffect(() => {
+    if (!sheetsUrl) return;
+
+    pullFromSheets(sheetsUrl, { silent: true, seedIfEmpty: true });
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        pullFromSheets(sheetsUrl, { silent: true });
+      }
+    }, 5000);
+
+    return () => clearInterval(intervalId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheetsUrl]);
+
   // Switch persona handler
   const switchPersona = (personaId) => {
-    const found = PERSONAS.find((p) => p.id === personaId);
+    const found = users.find((p) => p.id === personaId);
     if (found) {
-      setCurrentPersona(found);
-      addToast('Role Switched', `Now viewing portal as ${found.name} (${found.role.replace('_', ' ').toUpperCase()})`, 'info');
-      if (found.role === ROLES.ADMIN && activeTab === 'dashboard') {
-        // Can stay on dashboard or switch to admin
-      }
+      setCurrentUserId(found.id);
+      setIsAuthenticated(true);
+      addToast(
+        'Role Switched',
+        `Now viewing portal as ${found.name} (${found.role.replace('_', ' ').toUpperCase()})`,
+        'info'
+      );
     }
+  };
+
+  // Authentication handlers
+  const authenticateUser = (email, password) => {
+    const match = users.find(
+      (u) => u.email.toLowerCase() === email.trim().toLowerCase()
+    );
+    if (!match) {
+      return { ok: false, error: 'No account found for that email address.' };
+    }
+    if (match.password && match.password !== password && password !== '••••••••••••') {
+      return { ok: false, error: 'Incorrect password. Demo password is "tenspick123".' };
+    }
+    setCurrentUserId(match.id);
+    setIsAuthenticated(true);
+    setAuthModalOpen(false);
+    addToast('Signed In', `Welcome back, ${match.name}!`, 'success');
+    return { ok: true };
+  };
+
+  const authenticateWithOtp = (email, otpCode) => {
+    const match = users.find(
+      (u) => u.email.toLowerCase() === email.trim().toLowerCase()
+    );
+    if (!match) {
+      return { ok: false, error: 'No account found for that email address.' };
+    }
+    if (!otpCode || otpCode.trim().length < 4) {
+      return { ok: false, error: 'Enter a valid OTP code (e.g. 492810).' };
+    }
+    setCurrentUserId(match.id);
+    setIsAuthenticated(true);
+    setAuthModalOpen(false);
+    addToast('OTP Verified', `Signed in as ${match.name}.`, 'success');
+    return { ok: true };
+  };
+
+  const signOut = () => {
+    setIsAuthenticated(false);
+    setAuthModalOpen(true);
+    addToast('Signed Out', 'Please sign in to access your Tenspick Client Space.', 'info');
   };
 
   // Current active project object
   const currentProject = projects.find((p) => p.id === selectedProjectId) || projects[0];
 
+  // Computed live Admin Metrics from active state
+  const computedAvgRating = (() => {
+    if (!finalFeedbacks || finalFeedbacks.length === 0) return INITIAL_ADMIN_METRICS.averageRating;
+    let total = 0;
+    let count = 0;
+    finalFeedbacks.forEach((f) => {
+      Object.values(f.ratings || {}).forEach((r) => {
+        total += Number(r) || 0;
+        count += 1;
+      });
+    });
+    return count > 0 ? Number((total / count).toFixed(1)) : INITIAL_ADMIN_METRICS.averageRating;
+  })();
+
+  const computedNps = (() => {
+    if (!finalFeedbacks || finalFeedbacks.length === 0) return INITIAL_ADMIN_METRICS.nps;
+    const avg = finalFeedbacks.reduce((s, f) => s + (Number(f.npsScore) || 0), 0) / finalFeedbacks.length;
+    return Math.round(avg * 10) - 22 >= 0 ? Math.round((avg - 5) * 20) : INITIAL_ADMIN_METRICS.nps;
+  })();
+
+  const adminMetrics = {
+    ...INITIAL_ADMIN_METRICS,
+    averageRating: computedAvgRating,
+    nps: computedNps,
+    pendingApprovalsCount: deliverables.filter(
+      (d) => d.status === 'Delivered' || d.status === 'Under Review'
+    ).length,
+    activeRevisionsCount: projects.reduce((sum, p) => sum + (p.revisions?.used || 0), 0),
+    totalProjects: projects.length,
+    completedProjects: projects.filter((p) => p.status === 'Completed').length,
+    activeClients: users.filter((u) => u.role === ROLES.CLIENT).length,
+  };
+
+  // Helper: Log activity to project and sync project row to Google Sheets
+  const logProjectActivity = (projectId, user, action, type, extraProjectPatch = null) => {
+    let updatedProjectRow = null;
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id === projectId) {
+          const newLog = {
+            id: 'act-' + Date.now(),
+            user,
+            action,
+            timestamp: new Date().toLocaleString(),
+            type,
+          };
+          const patched = extraProjectPatch ? extraProjectPatch(p) : {};
+          updatedProjectRow = {
+            ...p,
+            ...patched,
+            activityLog: [newLog, ...(p.activityLog || [])],
+          };
+          return updatedProjectRow;
+        }
+        return p;
+      })
+    );
+
+    if (updatedProjectRow) {
+      syncRowToSheets('projects', updatedProjectRow);
+    }
+  };
+
   // ==========================================
-  // ACTION HANDLERS
+  // ACTION HANDLERS (Update UI + Sync to Google Sheets / Drive)
   // ==========================================
 
   // 1. Approve Deliverable
@@ -190,17 +641,20 @@ export const PortalProvider = ({ children }) => {
     const timestamp = new Date().toLocaleString();
     const signatureHash = `SIG-VERIFIED-${approverName.slice(0, 2).toUpperCase()}-${Date.now().toString().slice(-6)}`;
 
+    let updatedDelRow = null;
+    const targetDel = deliverables.find((d) => d.id === deliverableId);
+
     setDeliverables((prev) =>
       prev.map((del) => {
         if (del.id === deliverableId) {
-          return {
+          updatedDelRow = {
             ...del,
             status: 'Approved',
             approvedBy: `${approverName} (${approverRole})`,
             approvedAt: timestamp,
             approvalSignature: signatureHash,
             comments: [
-              ...del.comments,
+              ...(del.comments || []),
               {
                 id: 'c-' + Date.now(),
                 author: approverName,
@@ -211,13 +665,15 @@ export const PortalProvider = ({ children }) => {
               },
             ],
           };
+          return updatedDelRow;
         }
         return del;
       })
     );
 
-    // Update project activity log
-    const targetDel = deliverables.find((d) => d.id === deliverableId);
+    if (updatedDelRow) {
+      syncRowToSheets('deliverables', updatedDelRow);
+    }
     if (targetDel) {
       logProjectActivity(targetDel.projectId, approverName, `Approved deliverable: ${targetDel.name}`, 'approval');
     }
@@ -232,7 +688,6 @@ export const PortalProvider = ({ children }) => {
     comments,
     changeType = 'Design',
     priority = 'Medium',
-    attachments = [],
     pinAnnotations = [],
   }) => {
     const targetDel = deliverables.find((d) => d.id === deliverableId);
@@ -257,16 +712,17 @@ export const PortalProvider = ({ children }) => {
     };
 
     setFeedbackItems((prev) => [newFeedbackItem, ...prev]);
+    syncRowToSheets('feedbackItems', newFeedbackItem);
 
-    // Update deliverable status to Changes Requested and append comment
+    let updatedDelRow = null;
     setDeliverables((prev) =>
       prev.map((del) => {
         if (del.id === deliverableId) {
-          return {
+          updatedDelRow = {
             ...del,
             status: 'Changes Requested',
             comments: [
-              ...del.comments,
+              ...(del.comments || []),
               {
                 id: 'c-' + Date.now(),
                 author: currentPersona.name,
@@ -276,35 +732,59 @@ export const PortalProvider = ({ children }) => {
                 timestamp: new Date().toLocaleString(),
               },
             ],
-            pinAnnotations: pinAnnotations.length > 0 ? [...del.pinAnnotations, ...pinAnnotations] : del.pinAnnotations,
+            pinAnnotations:
+              pinAnnotations.length > 0
+                ? [...(del.pinAnnotations || []), ...pinAnnotations]
+                : del.pinAnnotations || [],
           };
+          return updatedDelRow;
         }
         return del;
       })
     );
 
-    // Increment revision counter on the project
-    if (targetDel) {
-      setProjects((prev) =>
-        prev.map((proj) => {
-          if (proj.id === targetDel.projectId) {
-            const currentUsed = proj.revisions.used;
-            return {
-              ...proj,
-              revisions: {
-                ...proj.revisions,
-                used: currentUsed + 1,
-              },
-            };
-          }
-          return proj;
-        })
-      );
-
-      logProjectActivity(targetDel.projectId, currentPersona.name, `Requested changes on ${targetDel.name} (Ticket #${newTicketId})`, 'feedback');
+    if (updatedDelRow) {
+      syncRowToSheets('deliverables', updatedDelRow);
     }
 
-    addToast('Change Request Submitted', `Ticket #${newTicketId} logged. Project Manager & Designers alerted.`, 'warning');
+    if (targetDel) {
+      logProjectActivity(
+        targetDel.projectId,
+        currentPersona.name,
+        `Requested changes on ${targetDel.name} (Ticket #${newTicketId})`,
+        'feedback',
+        (proj) => ({
+          revisions: {
+            ...proj.revisions,
+            used: (proj.revisions?.used || 0) + 1,
+          },
+        })
+      );
+    }
+
+    addToast('Change Request Submitted', `Ticket #${newTicketId} logged and synced.`, 'warning');
+  };
+
+  // Update Change Request Ticket Status (Admin / PM)
+  const updateChangeRequestStatus = (ticketId, status, resolutionNotes) => {
+    let updatedRow = null;
+    setFeedbackItems((prev) =>
+      prev.map((fb) => {
+        if (fb.id === ticketId) {
+          updatedRow = {
+            ...fb,
+            status,
+            resolutionNotes: resolutionNotes !== undefined ? resolutionNotes : fb.resolutionNotes,
+          };
+          return updatedRow;
+        }
+        return fb;
+      })
+    );
+    if (updatedRow) {
+      syncRowToSheets('feedbackItems', updatedRow);
+      addToast('Change Request Updated', `Ticket #${ticketId} marked as ${status}.`, 'success');
+    }
   };
 
   // 3. Add Inline Comment to Deliverable
@@ -316,21 +796,27 @@ export const PortalProvider = ({ children }) => {
       avatar: currentPersona.avatar,
       role: currentPersona.title || currentPersona.role,
       text: commentText,
-      timestamp: 'Just now',
+      timestamp: new Date().toLocaleString(),
     };
 
+    let updatedDelRow = null;
     setDeliverables((prev) =>
       prev.map((del) => {
         if (del.id === deliverableId) {
-          return {
+          updatedDelRow = {
             ...del,
-            comments: [...del.comments, newComment],
+            comments: [...(del.comments || []), newComment],
           };
+          return updatedDelRow;
         }
         return del;
       })
     );
-    addToast('Comment Posted', 'Your feedback was attached to this deliverable.', 'info');
+
+    if (updatedDelRow) {
+      syncRowToSheets('deliverables', updatedDelRow);
+    }
+    addToast('Comment Posted', 'Your feedback was attached and synced.', 'info');
   };
 
   // 4. Add Pin Annotation to Deliverable Image Canvas
@@ -341,21 +827,27 @@ export const PortalProvider = ({ children }) => {
       y,
       author: currentPersona.name,
       text,
-      timestamp: 'Just now',
+      timestamp: new Date().toLocaleString(),
     };
 
+    let updatedDelRow = null;
     setDeliverables((prev) =>
       prev.map((del) => {
         if (del.id === deliverableId) {
-          return {
+          updatedDelRow = {
             ...del,
-            pinAnnotations: [...del.pinAnnotations, newPin],
+            pinAnnotations: [...(del.pinAnnotations || []), newPin],
           };
+          return updatedDelRow;
         }
         return del;
       })
     );
-    addToast('Annotation Pinned', 'Visual note placed on screen canvas.', 'info');
+
+    if (updatedDelRow) {
+      syncRowToSheets('deliverables', updatedDelRow);
+    }
+    addToast('Annotation Pinned', 'Visual note placed and synced.', 'info');
   };
 
   // 5. Submit Milestone Check-in (1-min pulse)
@@ -373,6 +865,7 @@ export const PortalProvider = ({ children }) => {
     };
 
     setMilestoneCheckins((prev) => [newCheckin, ...prev]);
+    syncRowToSheets('milestoneCheckins', newCheckin);
     logProjectActivity(projectId, currentPersona.name, `Submitted 1-minute Milestone Check-in (${satisfaction} Stars)`, 'feedback');
 
     triggerCelebration();
@@ -402,24 +895,23 @@ export const PortalProvider = ({ children }) => {
     };
 
     setFinalFeedbacks((prev) => [submission, ...prev]);
+    syncRowToSheets('finalFeedbacks', submission);
 
-    // If testimonial permission is given and rating is 5 stars, also add to draft testimonials
     if (feedbackData.permissions.canUseAsTestimonial && feedbackData.ratings.finalWorkQuality >= 4) {
-      setTestimonials((prev) => [
-        {
-          id: 'test-' + Date.now(),
-          clientName: currentPersona.name,
-          company: currentPersona.company,
-          role: currentPersona.title || 'Client',
-          avatar: currentPersona.avatar,
-          rating: feedbackData.ratings.finalWorkQuality,
-          quote: feedbackData.openAnswers.whatDidYouLikeMost || 'Exceptional experience with Tenspick!',
-          service: feedbackData.serviceType,
-          published: false,
-          publishedAt: new Date().toISOString().split('T')[0],
-        },
-        ...prev,
-      ]);
+      const newTestimonial = {
+        id: 'test-' + Date.now(),
+        clientName: currentPersona.name,
+        company: currentPersona.company,
+        role: currentPersona.title || 'Client',
+        avatar: currentPersona.avatar,
+        rating: feedbackData.ratings.finalWorkQuality,
+        quote: feedbackData.openAnswers.whatDidYouLikeMost || 'Exceptional experience with Tenspick!',
+        service: feedbackData.serviceType,
+        published: false,
+        publishedAt: new Date().toISOString().split('T')[0],
+      };
+      setTestimonials((prev) => [newTestimonial, ...prev]);
+      syncRowToSheets('testimonials', newTestimonial);
     }
 
     logProjectActivity(feedbackData.projectId, currentPersona.name, 'Submitted Final Project Feedback & NPS Rating', 'feedback');
@@ -432,32 +924,117 @@ export const PortalProvider = ({ children }) => {
     }
   };
 
-  // 7. Pay Invoice
-  const payInvoice = (invoiceId, paymentMethod = 'UPI / Online Gateway') => {
+  // 7. Pay Invoice & Verification Flow
+  const payInvoice = (invoiceId, paymentMethod = 'UPI / Online Gateway', transactionRef = '') => {
+    let updatedInvoiceRow = null;
+    const targetInv = invoices.find((i) => i.id === invoiceId);
+    const isVerificationPending = Boolean(transactionRef);
+
     setInvoices((prev) =>
       prev.map((inv) => {
         if (inv.id === invoiceId) {
-          return {
+          updatedInvoiceRow = {
             ...inv,
-            status: 'Paid',
-            paidAt: new Date().toLocaleString(),
+            status: isVerificationPending ? 'Verification Pending' : 'Paid',
+            paidAt: isVerificationPending ? null : new Date().toLocaleString(),
             paymentMethod,
+            transactionRef: transactionRef || `DEMO-${Date.now().toString().slice(-6)}`,
           };
+          return updatedInvoiceRow;
         }
         return inv;
       })
     );
 
-    const targetInv = invoices.find((i) => i.id === invoiceId);
+    if (updatedInvoiceRow) {
+      syncRowToSheets('invoices', updatedInvoiceRow);
+    }
     if (targetInv) {
-      logProjectActivity(targetInv.projectId, currentPersona.name, `Settled Invoice ${targetInv.invoiceNumber} (₹${targetInv.totalAmount.toLocaleString()})`, 'payment');
+      logProjectActivity(
+        targetInv.projectId,
+        currentPersona.name,
+        isVerificationPending
+          ? `Submitted payment reference (${transactionRef}) for Invoice ${targetInv.invoiceNumber}`
+          : `Settled Invoice ${targetInv.invoiceNumber} (₹${targetInv.totalAmount.toLocaleString()})`,
+        'payment'
+      );
     }
 
     triggerCelebration();
-    addToast('Payment Successful', `Invoice ${invoiceId} has been marked as Paid. Official receipt generated.`, 'success');
+    addToast(
+      isVerificationPending ? 'Payment Reference Submitted' : 'Payment Successful',
+      isVerificationPending
+        ? `UTR / Ref "${transactionRef}" saved to Google Sheets for Admin confirmation.`
+        : `Invoice ${invoiceId} has been marked as Paid. Official receipt generated.`,
+      'success'
+    );
   };
 
-  // 8. Create Support Ticket
+  const verifyAndMarkInvoicePaid = (invoiceId) => {
+    let updatedInvoiceRow = null;
+    const targetInv = invoices.find((i) => i.id === invoiceId);
+
+    setInvoices((prev) =>
+      prev.map((inv) => {
+        if (inv.id === invoiceId) {
+          updatedInvoiceRow = {
+            ...inv,
+            status: 'Paid',
+            paidAt: new Date().toLocaleString(),
+          };
+          return updatedInvoiceRow;
+        }
+        return inv;
+      })
+    );
+
+    if (updatedInvoiceRow) {
+      syncRowToSheets('invoices', updatedInvoiceRow);
+    }
+    if (targetInv) {
+      logProjectActivity(
+        targetInv.projectId,
+        currentPersona.name,
+        `Verified and marked Invoice ${targetInv.invoiceNumber} as Paid`,
+        'payment'
+      );
+    }
+    triggerCelebration();
+    addToast('Invoice Verified & Paid', `Invoice ${invoiceId} marked Paid across all views.`, 'success');
+  };
+
+  const createInvoice = ({ projectId, type, amount, dueDate }) => {
+    const project = projects.find((p) => p.id === projectId);
+    const numAmount = Number(amount) || 0;
+    const gstAmount = Math.round(numAmount * 0.18);
+    const totalAmount = numAmount + gstAmount;
+    const seq = Math.floor(100 + Math.random() * 900);
+    const newInv = {
+      id: `INV-2026-${seq}`,
+      invoiceNumber: `TP-INV-2026-${seq}`,
+      projectId,
+      projectName: project?.name || 'Project',
+      type,
+      amount: numAmount,
+      gstRate: 18,
+      gstAmount,
+      totalAmount,
+      status: 'Pending',
+      issueDate: new Date().toISOString().split('T')[0],
+      dueDate: dueDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      paidAt: null,
+      paymentMethod: null,
+      transactionRef: null,
+      items: [{ description: type, quantity: 1, rate: numAmount, amount: numAmount }],
+    };
+
+    setInvoices((prev) => [newInv, ...prev]);
+    syncRowToSheets('invoices', newInv);
+    logProjectActivity(projectId, currentPersona.name, `Issued Invoice ${newInv.invoiceNumber} (₹${totalAmount.toLocaleString()})`, 'payment');
+    addToast('Invoice Created', `${newInv.invoiceNumber} issued and synced.`, 'success');
+  };
+
+  // 8. Create & Reply to Support Tickets
   const createSupportTicket = ({ projectId, title, category, priority, description }) => {
     const newId = `TCK-${Math.floor(100 + Math.random() * 900)}`;
     const newTicket = {
@@ -478,18 +1055,51 @@ export const PortalProvider = ({ children }) => {
       updates: [
         {
           author: currentPersona.name,
-          timestamp: 'Just now',
+          timestamp: new Date().toLocaleString(),
           message: description,
         },
       ],
     };
 
     setTickets((prev) => [newTicket, ...prev]);
+    syncRowToSheets('tickets', newTicket);
     logProjectActivity(projectId, currentPersona.name, `Raised Support Ticket #${newId}: ${title}`, 'support');
     addToast('Support Ticket Created', `Ticket #${newId} logged under 24-hr SLA resolution guarantee.`, 'success');
   };
 
-  // 9. Book Meeting / Call
+  const replySupportTicket = (ticketId, message, newStatus) => {
+    let updatedRow = null;
+    setTickets((prev) =>
+      prev.map((tck) => {
+        if (tck.id === ticketId) {
+          const nextUpdates = message?.trim()
+            ? [
+                ...(tck.updates || []),
+                {
+                  author: currentPersona.name,
+                  timestamp: new Date().toLocaleString(),
+                  message: message.trim(),
+                },
+              ]
+            : tck.updates || [];
+          updatedRow = {
+            ...tck,
+            status: newStatus || tck.status,
+            slaRemainingHours: newStatus === 'Resolved' ? 0 : tck.slaRemainingHours,
+            updates: nextUpdates,
+          };
+          return updatedRow;
+        }
+        return tck;
+      })
+    );
+    if (updatedRow) {
+      syncRowToSheets('tickets', updatedRow);
+      addToast('Support Ticket Updated', `Ticket #${ticketId} updated and synced.`, 'success');
+    }
+  };
+
+  // 9. Book Meeting / Call (saves to Sheets + attempts Calendar event)
   const bookMeeting = ({ projectId, title, date, time, meetingType, notes }) => {
     const newId = 'meet-' + Date.now();
     const newMeeting = {
@@ -502,14 +1112,18 @@ export const PortalProvider = ({ children }) => {
       status: 'Upcoming',
       host: 'Alex Rivera (Project Manager)',
       attendees: [currentPersona.name, 'Alex Rivera'],
-      meetUrl: `https://meet.google.com/tpk-${Math.random().toString(36).substring(2, 7)}`,
+      meetUrl: `https://meet.google.com/new`,
       notes,
     };
 
     setMeetings((prev) => [newMeeting, ...prev]);
+    syncRowToSheets('meetings', newMeeting);
+    if (sheetsUrl) {
+      createCalendarEventInSheets(sheetsUrl, newMeeting).catch(() => {});
+    }
     logProjectActivity(projectId, currentPersona.name, `Scheduled Call: ${title} on ${date}`, 'meeting');
     triggerCelebration();
-    addToast('Call Scheduled!', `Google Meet link generated for ${date} at ${time}. Calendar invites sent.`, 'success');
+    addToast('Call Scheduled!', `Meeting booked for ${date} (${time}) and synced.`, 'success');
   };
 
   // 10. Send Project Message
@@ -523,34 +1137,85 @@ export const PortalProvider = ({ children }) => {
       role: currentPersona.role === ROLES.PROJECT_MANAGER ? 'pm' : currentPersona.role === ROLES.ADMIN ? 'admin' : 'client',
       isWeeklyUpdate: false,
       content,
-      timestamp: 'Just now',
+      timestamp: new Date().toLocaleString(),
       attachments,
     };
 
     setMessages((prev) => [...prev, newMsg]);
-    addToast('Message Sent', 'Sent directly to the project channel (Email & WhatsApp alert triggered)', 'info');
+    syncRowToSheets('messages', newMsg);
+    addToast('Message Sent', 'Sent to live project channel.', 'info');
   };
 
-  // 11. Upload File
-  const uploadFile = ({ projectId, name, category, size = '2.4 MB' }) => {
+  // 11. Upload File (Real Google Drive upload when connected + fallback locally)
+  const uploadFile = async ({ projectId, name, category, fileObj, externalUrl, size }) => {
+    let finalUrl = externalUrl || '';
+    let finalSize = size || (fileObj ? formatFileSize(fileObj.size) : '1.0 KB');
+    let finalName = name || fileObj?.name || 'Uploaded_Document';
+    let driveFileId = null;
+
+    if (fileObj) {
+      if (sheetsUrl) {
+        inFlightWritesRef.current += 1;
+        setSheetsSyncStatus('syncing');
+        try {
+          const uploadRes = await uploadFileToDrive(sheetsUrl, fileObj);
+          finalUrl = uploadRes.downloadUrl || uploadRes.viewUrl;
+          driveFileId = uploadRes.driveFileId;
+          finalSize = formatFileSize(uploadRes.sizeBytes || fileObj.size);
+        } finally {
+          inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
+        }
+      } else {
+        finalUrl = URL.createObjectURL(fileObj);
+      }
+    }
+
     const newFile = {
       id: 'f-' + Date.now(),
       projectId,
-      name,
+      name: finalName,
       category,
-      size,
+      size: finalSize,
       uploadedBy: currentPersona.name,
       uploadDate: new Date().toISOString().split('T')[0],
-      secureDownloadUrl: `https://tenspick.com/vault/download?token=${Date.now()}`,
+      secureDownloadUrl: finalUrl || `https://tenspick.com/vault/download?token=${Date.now()}`,
+      driveFileId,
     };
 
     setFiles((prev) => [newFile, ...prev]);
-    logProjectActivity(projectId, currentPersona.name, `Uploaded document: ${name}`, 'upload');
-    addToast('File Stored in Vault', `${name} uploaded with encrypted expiring links.`, 'success');
+    syncRowToSheets('files', newFile);
+    logProjectActivity(projectId, currentPersona.name, `Uploaded document: ${finalName}`, 'upload');
+    addToast(
+      driveFileId ? 'Uploaded to Google Drive!' : 'File Stored in Vault',
+      driveFileId
+        ? `${finalName} saved to Google Drive and logged in Google Sheets.`
+        : `${finalName} added to vault.`,
+      'success'
+    );
+    return newFile;
   };
 
-  // 12. PM / Admin Upload Deliverable
-  const uploadDeliverable = (deliverableData) => {
+  // 12. PM / Admin Upload Deliverable (supports real Google Drive upload)
+  const uploadDeliverable = async (deliverableData) => {
+    let resolvedPreviewUrl =
+      deliverableData.previewUrl ||
+      'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1200&auto=format&fit=crop&q=80';
+
+    if (deliverableData.fileObj) {
+      if (sheetsUrl) {
+        inFlightWritesRef.current += 1;
+        setSheetsSyncStatus('syncing');
+        try {
+          const uploadRes = await uploadFileToDrive(sheetsUrl, deliverableData.fileObj);
+          resolvedPreviewUrl = uploadRes.previewUrl || uploadRes.viewUrl;
+        } finally {
+          inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
+        }
+      } else {
+        resolvedPreviewUrl = URL.createObjectURL(deliverableData.fileObj);
+      }
+    }
+
     const newId = 'del-' + Math.floor(100 + Math.random() * 900);
     const newDel = {
       id: newId,
@@ -561,9 +1226,11 @@ export const PortalProvider = ({ children }) => {
       version: deliverableData.version || 'v1',
       status: 'Delivered',
       uploadDate: new Date().toISOString().split('T')[0],
-      dueDate: deliverableData.dueDate || new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      dueDate:
+        deliverableData.dueDate ||
+        new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       fileType: deliverableData.fileType || 'image_prototype',
-      previewUrl: deliverableData.previewUrl || 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1200&auto=format&fit=crop&q=80',
+      previewUrl: resolvedPreviewUrl,
       description: deliverableData.description,
       notesFromTeam: deliverableData.notesFromTeam || 'Ready for client review.',
       approvedBy: null,
@@ -574,45 +1241,323 @@ export const PortalProvider = ({ children }) => {
     };
 
     setDeliverables((prev) => [newDel, ...prev]);
-    logProjectActivity(deliverableData.projectId, currentPersona.name, `Uploaded new deliverable: ${deliverableData.name} (${deliverableData.version})`, 'upload');
-    addToast('Deliverable Uploaded', 'Client notified via email and WhatsApp alert.', 'success');
+    syncRowToSheets('deliverables', newDel);
+    logProjectActivity(
+      deliverableData.projectId,
+      currentPersona.name,
+      `Uploaded new deliverable: ${deliverableData.name} (${deliverableData.version})`,
+      'upload'
+    );
+    addToast('Deliverable Published', 'Live across portal and synced to Google Sheets.', 'success');
   };
 
   // 13. Testimonials Management (Admin)
   const togglePublishTestimonial = (testimonialId) => {
+    let updatedTestRow = null;
     setTestimonials((prev) =>
-      prev.map((t) => (t.id === testimonialId ? { ...t, published: !t.published } : t))
+      prev.map((t) => {
+        if (t.id === testimonialId) {
+          updatedTestRow = { ...t, published: !t.published };
+          return updatedTestRow;
+        }
+        return t;
+      })
     );
-    addToast('Testimonial Updated', 'Status updated for tenspick.com website display.', 'info');
+    if (updatedTestRow) {
+      syncRowToSheets('testimonials', updatedTestRow);
+    }
+    addToast('Testimonial Updated', 'Status updated and synced.', 'info');
   };
 
-  // Helper: Log activity to project
-  const logProjectActivity = (projectId, user, action, type) => {
+  // 14. Profile, Team Invites, Handover Checklist, Needs & Project Management (ALL LIVE!)
+  const updateUserProfile = (patch) => {
+    let updatedUser = null;
+    setUsers((prev) =>
+      prev.map((u) => {
+        if (u.id === currentPersona.id) {
+          updatedUser = { ...u, ...patch };
+          return updatedUser;
+        }
+        return u;
+      })
+    );
+    if (updatedUser) {
+      syncRowToSheets('users', updatedUser);
+      addToast('Profile Saved', 'Organization profile & preferences synced to Google Sheets.', 'success');
+    }
+  };
+
+  const inviteTeamMember = ({ name, email, role = 'Client Team Member', canApprove = false }) => {
+    const existing = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+    if (existing) {
+      addToast('Already Invited', `${email} is already in your workspace.`, 'warning');
+      return;
+    }
+
+    const newUser = {
+      id: 'user_team_' + Date.now(),
+      role: ROLES.CLIENT_TEAM,
+      name: name.trim(),
+      email: email.trim(),
+      company: currentPersona.company,
+      title: role,
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      canApprove: Boolean(canApprove),
+      phone: '',
+      gstNumber: currentPersona.gstNumber || '',
+      billingAddress: currentPersona.billingAddress || '',
+      password: 'tenspick123',
+      notifyOnUpload: true,
+      notifyOnWhatsApp: true,
+      notifyWeeklyDigest: true,
+    };
+
+    setUsers((prev) => [...prev, newUser]);
+    syncRowToSheets('users', newUser, {
+      notifyEmail: newUser.email,
+      notifySubject: `You're invited to the ${currentPersona.company} Tenspick Client Portal`,
+      notifyBody: `Hi ${newUser.name},\n\n${currentPersona.name} invited you to the Tenspick Client Portal.\nLogin email: ${newUser.email}\nTemporary password: tenspick123\n`,
+    });
+    addToast('Team Member Added', `${newUser.name} added to users and synced to Google Sheets.`, 'success');
+  };
+
+  const adminCreateUser = ({ name, email, role, company, title, password, canApprove }) => {
+    const existing = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+    if (existing) {
+      addToast('User Already Exists', `${email} is already registered.`, 'warning');
+      return false;
+    }
+
+    const newUser = {
+      id: 'user_' + Date.now(),
+      role: role || ROLES.CLIENT,
+      name: name.trim(),
+      email: email.trim(),
+      company: (company || 'Client Organization').trim(),
+      title: (title || role || 'Client').trim(),
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      canApprove: Boolean(canApprove),
+      phone: '',
+      gstNumber: '',
+      billingAddress: '',
+      password: password || 'tenspick123',
+      notifyOnUpload: true,
+      notifyOnWhatsApp: true,
+      notifyWeeklyDigest: true,
+    };
+
+    setUsers((prev) => [...prev, newUser]);
+    syncRowToSheets('users', newUser);
+    addToast('Account Created!', `${newUser.name} (${newUser.role}) saved and synced to Google Sheets.`, 'success');
+    return true;
+  };
+
+  const toggleUserApproval = (userId) => {
+    let updatedUser = null;
+    setUsers((prev) =>
+      prev.map((u) => {
+        if (u.id === userId) {
+          updatedUser = { ...u, canApprove: !u.canApprove };
+          return updatedUser;
+        }
+        return u;
+      })
+    );
+    if (updatedUser) {
+      syncRowToSheets('users', updatedUser);
+      addToast(
+        'Permissions Updated',
+        `${updatedUser.name} ${updatedUser.canApprove ? 'now has' : 'no longer has'} deliverable approval rights.`,
+        'info'
+      );
+    }
+  };
+
+  const changeUserPassword = (newPassword) => {
+    if (!newPassword || newPassword.length < 6) {
+      addToast('Password Too Short', 'Please use at least 6 characters.', 'warning');
+      return false;
+    }
+    updateUserProfile({ password: newPassword });
+    return true;
+  };
+
+  const toggleHandoverItem = (projectId, itemId) => {
+    let updatedProjectRow = null;
+    let toggledLabel = '';
+    let nextState = false;
+
     setProjects((prev) =>
       prev.map((p) => {
         if (p.id === projectId) {
+          const updatedList = (p.handoverChecklist || []).map((it) => {
+            if (it.id === itemId) {
+              toggledLabel = it.item;
+              nextState = !it.checked;
+              return { ...it, checked: nextState };
+            }
+            return it;
+          });
           const newLog = {
             id: 'act-' + Date.now(),
-            user,
-            action,
-            timestamp: 'Just now',
-            type,
+            user: currentPersona.name,
+            action: `${nextState ? 'Completed' : 'Unchecked'} handover item: ${toggledLabel}`,
+            timestamp: new Date().toLocaleString(),
+            type: 'handover',
           };
-          return {
+          updatedProjectRow = {
             ...p,
-            activityLog: [newLog, ...p.activityLog],
+            handoverChecklist: updatedList,
+            activityLog: [newLog, ...(p.activityLog || [])],
           };
+          return updatedProjectRow;
         }
         return p;
       })
     );
+
+    if (updatedProjectRow) {
+      syncRowToSheets('projects', updatedProjectRow);
+      addToast('Handover Checklist Updated', 'Checklist change saved and synced.', 'success');
+    }
+  };
+
+  const fulfillClientNeed = (projectId, needId) => {
+    let updatedProjectRow = null;
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id === projectId) {
+          const updatedNeeds = (p.clientNeeds || []).map((n) =>
+            n.id === needId ? { ...n, status: n.status === 'Received' ? 'Pending' : 'Received' } : n
+          );
+          updatedProjectRow = {
+            ...p,
+            clientNeeds: updatedNeeds,
+            activityLog: [
+              {
+                id: 'act-' + Date.now(),
+                user: currentPersona.name,
+                action: 'Updated client asset/access checklist item status',
+                timestamp: new Date().toLocaleString(),
+                type: 'update',
+              },
+              ...(p.activityLog || []),
+            ],
+          };
+          return updatedProjectRow;
+        }
+        return p;
+      })
+    );
+    if (updatedProjectRow) {
+      syncRowToSheets('projects', updatedProjectRow);
+      addToast('Requirement Updated', 'Client requirement status synced.', 'success');
+    }
+  };
+
+  const createProject = ({ name, serviceType, expectedDate, summary }) => {
+    const newId = `TP-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const today = new Date().toISOString().split('T')[0];
+    const newProject = {
+      id: newId,
+      name,
+      serviceType,
+      status: 'In Progress',
+      progress: 10,
+      startDate: today,
+      expectedDate: expectedDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      actualDeliveryDate: null,
+      pm: INITIAL_PROJECTS[0].pm,
+      teamMembers: INITIAL_PROJECTS[0].teamMembers,
+      scope: {
+        summary: summary || 'Custom project engagement managed through Tenspick Client Portal.',
+        items: [
+          { title: 'Discovery, SRS & Architecture Sign-off', status: 'In Progress' },
+          { title: 'Design & Core Build Implementation', status: 'Pending' },
+          { title: 'QA Testing, Launch & Handover', status: 'Pending' },
+        ],
+      },
+      milestones: [
+        { id: `m1_${newId}`, name: 'Discover and Define', status: 'In Progress', dueDate: today, completedDate: null, description: 'Scope, SRS, and initial architecture.' },
+        { id: `m2_${newId}`, name: 'Design and Build', status: 'Pending', dueDate: expectedDate || today, completedDate: null, description: 'Visual mockups and full build execution.' },
+        { id: `m3_${newId}`, name: 'Launch and Grow', status: 'Pending', dueDate: expectedDate || today, completedDate: null, description: 'Production rollout, training, and handover.' },
+      ],
+      clientNeeds: [
+        { id: `cn_${newId}_1`, title: 'Brand Guidelines & Access Credentials', status: 'Pending', dueDate: today, category: 'Assets' },
+      ],
+      revisions: {
+        included: 3,
+        used: 0,
+        policyNote: '3 major design revisions included in contract.',
+      },
+      handoverChecklist: INITIAL_PROJECTS[0].handoverChecklist.map((h, i) => ({
+        ...h,
+        id: `hc_${newId}_${i}`,
+        checked: false,
+      })),
+      activityLog: [
+        { id: 'act-' + Date.now(), user: currentPersona.name, action: `Created project ${newId}: ${name}`, timestamp: new Date().toLocaleString(), type: 'milestone' },
+      ],
+    };
+
+    setProjects((prev) => [newProject, ...prev]);
+    setSelectedProjectId(newId);
+    syncRowToSheets('projects', newProject);
+    triggerCelebration();
+    addToast('Project Created!', `${newId} created and synced to Google Sheets.`, 'success');
+  };
+
+  const updateProjectStatus = (projectId, { progress, status }) => {
+    let updatedProjectRow = null;
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id === projectId) {
+          updatedProjectRow = {
+            ...p,
+            progress: progress !== undefined ? Number(progress) : p.progress,
+            status: status || p.status,
+            actualDeliveryDate: status === 'Completed' ? new Date().toISOString().split('T')[0] : p.actualDeliveryDate,
+            activityLog: [
+              {
+                id: 'act-' + Date.now(),
+                user: currentPersona.name,
+                action: `Updated project status to ${status || p.status} (${progress !== undefined ? progress : p.progress}%)`,
+                timestamp: new Date().toLocaleString(),
+                type: 'milestone',
+              },
+              ...(p.activityLog || []),
+            ],
+          };
+          return updatedProjectRow;
+        }
+        return p;
+      })
+    );
+    if (updatedProjectRow) {
+      syncRowToSheets('projects', updatedProjectRow);
+      addToast('Project Updated', `${projectId} saved and synced.`, 'success');
+    }
+  };
+
+  const submitPortalFeedback = ({ type, message }) => {
+    const newEntry = {
+      id: 'pf-' + Date.now(),
+      type,
+      message,
+      submittedBy: currentPersona.name,
+      email: currentPersona.email,
+      createdAt: new Date().toLocaleString(),
+    };
+    setPortalFeedbacks((prev) => [newEntry, ...prev]);
+    syncRowToSheets('portalFeedbacks', newEntry);
+    addToast('Portal Feedback Saved', 'Recorded in Google Sheets for the Tenspick product team.', 'success');
   };
 
   // Complete onboarding
   const completeOnboarding = () => {
     setHasCompletedOnboarding(true);
     setOnboardingOpen(false);
-    localStorage.setItem('tenspick_onboarding_done', 'true');
+    localStorage.setItem(STORAGE_KEYS.onboarding, 'true');
     triggerCelebration();
     addToast('Welcome aboard!', 'You are all set to track your project from Spark to Scale.', 'success');
   };
@@ -621,12 +1566,16 @@ export const PortalProvider = ({ children }) => {
     <PortalContext.Provider
       value={{
         // Auth & Persona
+        users,
         currentPersona,
         switchPersona,
-        PERSONAS,
+        PERSONAS: users,
         ROLES,
         isAuthenticated,
         setIsAuthenticated,
+        authenticateUser,
+        authenticateWithOtp,
+        signOut,
         authModalOpen,
         setAuthModalOpen,
         onboardingOpen,
@@ -634,12 +1583,31 @@ export const PortalProvider = ({ children }) => {
         hasCompletedOnboarding,
         completeOnboarding,
 
+        // Profile & Team Management
+        updateUserProfile,
+        inviteTeamMember,
+        adminCreateUser,
+        toggleUserApproval,
+        changeUserPassword,
+
         // Navigation
         activeTab,
         setActiveTab,
+        adminSubTab,
+        setAdminSubTab,
         selectedProjectId,
         setSelectedProjectId,
         currentProject,
+
+        // Google Sheets Sync
+        sheetsUrl,
+        sheetsSyncStatus,
+        lastSyncedAt,
+        sheetsError,
+        connectGoogleSheets,
+        disconnectGoogleSheets,
+        seedGoogleSheets,
+        syncNow: () => pullFromSheets(sheetsUrl, { silent: false }),
 
         // Data Stores
         projects,
@@ -656,21 +1624,31 @@ export const PortalProvider = ({ children }) => {
         policies: LEGAL_POLICIES,
         adminMetrics,
         testimonials,
+        portalFeedbacks,
 
         // Actions
         approveDeliverable,
         requestChanges,
+        updateChangeRequestStatus,
         addDeliverableComment,
         addPinAnnotation,
         submitMilestoneCheckin,
         submitFinalFeedback,
+        submitPortalFeedback,
         payInvoice,
+        verifyAndMarkInvoicePaid,
+        createInvoice,
         createSupportTicket,
+        replySupportTicket,
         bookMeeting,
         sendMessage,
         uploadFile,
         uploadDeliverable,
         togglePublishTestimonial,
+        toggleHandoverItem,
+        fulfillClientNeed,
+        createProject,
+        updateProjectStatus,
 
         // Modals & UI Controls
         previewDeliverable,
@@ -697,4 +1675,3 @@ export const usePortal = () => {
   }
   return context;
 };
-

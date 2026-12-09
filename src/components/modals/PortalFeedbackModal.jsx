@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { AlertCircle, Send, X, Sparkles } from 'lucide-react';
+import { AlertCircle, Send, X } from 'lucide-react';
 import { usePortal } from '../../context/PortalContext';
 
 export const PortalFeedbackModal = () => {
-  const { activeActionModal, setActiveActionModal, addToast, currentPersona } = usePortal();
+  const { activeActionModal, setActiveActionModal, submitPortalFeedback } = usePortal();
   const [feedbackType, setFeedbackType] = useState('Suggestion');
   const [message, setMessage] = useState('');
 
@@ -13,11 +13,8 @@ export const PortalFeedbackModal = () => {
     e.preventDefault();
     if (!message.trim()) return;
 
-    addToast(
-      'Portal Feedback Received',
-      'Thank you! Your suggestion was recorded to help improve the Tenspick portal experience.',
-      'success'
-    );
+    submitPortalFeedback({ type: feedbackType, message });
+    setMessage('');
     setActiveActionModal(null);
   };
 
@@ -99,4 +96,3 @@ export const PortalFeedbackModal = () => {
     </div>
   );
 };
-
